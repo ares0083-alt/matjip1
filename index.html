@@ -842,32 +842,146 @@
       }
     }
 
+    const dotCache = new Map();
+    let activeDotIds = new Set();
+    let clusterMarkers = [];
+
+    function clearClusterMarkers() {
+      for (let i = 0; i < clusterMarkers.length; i++) {
+        clusterMarkers[i].setMap(null);
+      }
+      clusterMarkers = [];
+    }
+
     function clearNaverMarkers() {
-      naverMarkers.forEach(m => m.setMap(null));
-      naverMarkers = [];
+      clearClusterMarkers();
+      activeDotIds.forEach(id => {
+        const entry = dotCache.get(id);
+        if (entry) entry.marker.setMap(null);
+      });
+      activeDotIds.clear();
       if (activeInfoWindow) {
         activeInfoWindow.close();
         activeInfoWindow = null;
       }
     }
 
+    function getOrShowDot(p, nextDotIds) {
+      const isSel = p.id === state.selectedId;
+      const sz = isSel ? 20 : 13;
+      const color = getDotColor(p);
+      const styleKey = sz + '|' + color + '|' + (isSel ? 1 : 0);
+      let entry = dotCache.get(p.id);
+
+      if (!entry) {
+        const m = new naver.maps.Marker({
+          position: new naver.maps.LatLng(p.lat, p.lng),
+          map: naverMap,
+          icon: {
+            content: `<div class="place-dot ${isSel ? 'selected' : ''}" style="width:${sz}px;height:${sz}px;background:${color}"></div>`,
+            anchor: new naver.maps.Point(sz / 2, sz / 2),
+          },
+        });
+        naver.maps.Event.addListener(m, 'click', () => {
+          selectPlace(p.id, true);
+        });
+        entry = { marker: m, styleKey };
+        dotCache.set(p.id, entry);
+      } else {
+        if (entry.styleKey !== styleKey) {
+          entry.marker.setIcon({
+            content: `<div class="place-dot ${isSel ? 'selected' : ''}" style="width:${sz}px;height:${sz}px;background:${color}"></div>`,
+            anchor: new naver.maps.Point(sz / 2, sz / 2),
+          });
+          entry.styleKey = styleKey;
+        }
+        if (!activeDotIds.has(p.id)) {
+          entry.marker.setMap(naverMap);
+        }
+      }
+      nextDotIds.add(p.id);
+      return entry.marker;
+    }
+
+    function openPlacePopup(p, marker) {
+      if (activeInfoWindow) {
+        activeInfoWindow.close();
+        activeInfoWindow = null;
+      }
+      const ratingBadge = (p.rating !== null && p.rating !== undefined) ? ` · ★ ${Number(p.rating).toFixed(1)}` : '';
+      const locText = [p.cat, p.region, p.dong].filter(Boolean).join(' ');
+      activeInfoWindow = new naver.maps.InfoWindow({
+        borderWidth: 0,
+        backgroundColor: 'transparent',
+        disableAnchor: true,
+        content: `
+          <div class="nm-info">
+            <div class="font-bold text-gray-900 text-[13px] leading-snug">${escapeHtml(p.name)}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(locText)}${ratingBadge}</div>
+            <div class="flex items-center gap-1.5 mt-2">
+              <a href="${p.mapUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:bg-emerald-700">네이버 지도</a>
+              <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(([p.dong || p.region, p.name].filter(Boolean).join(' ')).trim())}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700">구글 지도</a>
+            </div>
+          </div>
+        `,
+      });
+      activeInfoWindow.open(naverMap, marker);
+    }
+
     function renderMarkers() {
       if (!naverMap) return;
-      clearNaverMarkers();
 
       if (state.selectedId !== null) {
+        clearClusterMarkers();
         const sel = PLACES.find(x => x.id === state.selectedId);
-        if (sel) addNaverDot(sel, true);
+        const nextDotIds = new Set();
+        if (sel) {
+          const m = getOrShowDot(sel, nextDotIds);
+          openPlacePopup(sel, m);
+        } else if (activeInfoWindow) {
+          activeInfoWindow.close();
+          activeInfoWindow = null;
+        }
+        activeDotIds.forEach(id => {
+          if (!nextDotIds.has(id)) {
+            const entry = dotCache.get(id);
+            if (entry) entry.marker.setMap(null);
+          }
+        });
+        activeDotIds = nextDotIds;
         return;
       }
 
-      const zoom = naverMap.getZoom();
-      const items = state.filtered;
+      if (activeInfoWindow) {
+        activeInfoWindow.close();
+        activeInfoWindow = null;
+      }
 
-      if (zoom <= 12 && items.length > 90) {
-        const cellSize = zoom <= 6 ? 2.8 : zoom <= 8 ? 0.65 : zoom <= 10 ? 0.18 : 0.045;
+      const zoom = naverMap.getZoom();
+      const bounds = naverMap.getBounds();
+      let items = state.filtered;
+
+      // Viewport culling with 20% margin
+      if (bounds) {
+        const sw = bounds.getSW();
+        const ne = bounds.getNE();
+        const latPad = (ne.lat() - sw.lat()) * 0.2;
+        const lngPad = (ne.lng() - sw.lng()) * 0.2;
+        const minLat = sw.lat() - latPad;
+        const maxLat = ne.lat() + latPad;
+        const minLng = sw.lng() - lngPad;
+        const maxLng = ne.lng() + lngPad;
+        items = items.filter(p => p.lat >= minLat && p.lat <= maxLat && p.lng >= minLng && p.lng <= maxLng);
+      }
+
+      clearClusterMarkers();
+      const nextDotIds = new Set();
+
+      if ((zoom <= 13 && items.length > 80) || items.length > 260) {
+        const cellSize = zoom <= 6 ? 2.8 : zoom <= 8 ? 0.65 : zoom <= 10 ? 0.18 : zoom <= 12 ? 0.045 : zoom <= 13 ? 0.018 : 0.008;
         const buckets = new Map();
-        items.forEach(p => {
+        for (let i = 0; i < items.length; i++) {
+          const p = items[i];
           const key = Math.floor(p.lat / cellSize) + '_' + Math.floor(p.lng / cellSize);
           let b = buckets.get(key);
           if (!b) {
@@ -877,12 +991,12 @@
           b.latSum += p.lat;
           b.lngSum += p.lng;
           b.items.push(p);
-        });
+        }
 
         buckets.forEach(b => {
           const n = b.items.length;
           if (n === 1) {
-            addNaverDot(b.items[0], false);
+            getOrShowDot(b.items[0], nextDotIds);
           } else {
             const size = n >= 100 ? 44 : n >= 30 ? 38 : n >= 10 ? 32 : 26;
             const bg = state.colorMode === 'visit' ? '#10b981' : (n >= 100 ? '#1e3a8a' : n >= 30 ? '#2563eb' : '#3b82f6');
@@ -899,12 +1013,23 @@
               b.items.forEach(x => nb.extend(new naver.maps.LatLng(x.lat, x.lng)));
               naverMap.fitBounds(nb, { top: 60, right: 60, bottom: 60, left: 60 });
             });
-            naverMarkers.push(m);
+            clusterMarkers.push(m);
           }
         });
       } else {
-        items.forEach(p => addNaverDot(p, false));
+        for (let i = 0; i < items.length; i++) {
+          getOrShowDot(items[i], nextDotIds);
+        }
       }
+
+      // Only hide dots that moved out of view / filter
+      activeDotIds.forEach(id => {
+        if (!nextDotIds.has(id)) {
+          const entry = dotCache.get(id);
+          if (entry) entry.marker.setMap(null);
+        }
+      });
+      activeDotIds = nextDotIds;
     }
 
     function addNaverDot(p, openPopup) {
@@ -1031,7 +1156,7 @@
           <span class="flex items-center gap-1 px-1.5 py-0.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>방문 완료</span>
         `;
       } else {
-        const top = ['만두&중국요리', '한식', '커피&빵집', '면류', '소·돼지·양', '술집', '일식', '양식'];
+        const top = ['중국요리', '한식', '커피&빵집', '술집', '면류', '소·돼지·양', '양식', '일식', '피자', '만두', '여행'];
         elLegend.innerHTML = top.map(k => {
           const active = state.food === k;
           const cls = active
