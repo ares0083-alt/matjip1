@@ -226,6 +226,13 @@
         </div>
 
         <div>
+          <label for="f-food-sm" class="block text-xs font-medium text-gray-600 mb-1">3-1. 음식 소분류</label>
+          <select id="f-food-sm" class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+            <option value="">전체</option>
+          </select>
+        </div>
+
+        <div>
           <label for="f-query" class="block text-xs font-medium text-gray-600 mb-1">4. 메뉴 / 가게명</label>
           <div class="relative">
             <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"></i>
@@ -278,7 +285,8 @@
         </div>
       </div>
 
-      <div class="p-3 border-t border-gray-200 shrink-0 space-y-2 bg-white">
+      <div class="p-3 border-t border-gray-200 shrink-0 space-y-1.5 bg-white">
+        <div id="random-scope" class="text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 truncate">적용 범위: 전체</div>
         <button id="btn-random" class="w-full py-2.5 px-3 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium flex items-center justify-center gap-2 transition">
           <i data-lucide="dices" class="w-4 h-4"></i> 오늘 뭐 먹지? (랜덤 뽑기)
         </button>
@@ -349,6 +357,10 @@
               <span class="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-semibold">자동 추가</span>
             </div>
             <div id="d-guest-list" class="space-y-1.5"></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+            <label for="d-comment-input" class="block text-xs font-bold text-slate-800">코멘트</label>
+            <textarea id="d-comment-input" rows="2" placeholder="간단한 메모·코멘트 (예: 국물 진함, 웨이팅 있음)" class="w-full px-2.5 py-1.5 text-xs font-medium text-slate-900 placeholder-slate-400 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"></textarea>
           </div>
         </div>
         <div id="save-hint" class="text-[10px] text-gray-400 mt-1">구글 시트 연동 전에는 현재 브라우저에만 저장됩니다.</div>
@@ -512,6 +524,7 @@
       cat: '',
       region: '',
       food: '',
+      foodSm: '',
       query: '',
       source: '',
       rating: '',
@@ -542,6 +555,8 @@
     const elFCat = document.getElementById('f-cat');
     const elFRegion = document.getElementById('f-region');
     const elFFood = document.getElementById('f-food');
+    const elFFoodSm = document.getElementById('f-food-sm');
+    const elRandomScope = document.getElementById('random-scope');
     const elFQuery = document.getElementById('f-query');
     const elFSource = document.getElementById('f-source');
     const elFRating = document.getElementById('f-rating');
@@ -707,6 +722,7 @@
               source: String(it.source || '').trim(),
               rating: (it.rating === '' || it.rating === null || it.rating === undefined) ? null : Number(it.rating),
               guestRatings: String(it.guestRatings !== undefined ? it.guestRatings : (it.guestRating !== undefined && it.guestRating !== null ? it.guestRating : '')).trim(),
+              comment: String(it.comment || '').trim(),
               visited: it.visited === '방문' || it.visited === '방문 완료',
               dupSource: String(it.dupSource || '').trim(),
               mapUrl: it.mapUrl || ('https://map.naver.com/p/search/' + encodeURIComponent(((dong || reg || '') + ' ' + name).trim())),
@@ -746,6 +762,7 @@
             type: p.foodLg === '여행' ? 'travel' : 'matjip',
             rating: p.rating === null ? '' : p.rating,
             guestRatings: (p.guestRatings === null || p.guestRatings === undefined) ? '' : String(p.guestRatings),
+            comment: (p.comment === null || p.comment === undefined) ? '' : String(p.comment),
             visited: p.visited ? '방문 완료' : '미방문',
           }),
         });
@@ -796,6 +813,7 @@
       });
 
       updateRegionOptions();
+      populateFoodSmOptions();
     }
 
     function updateRegionOptions() {
@@ -813,6 +831,41 @@
       else { state.region = ''; elFRegion.value = ''; }
     }
 
+
+    function populateFoodSmOptions() {
+      if (!elFFoodSm) return;
+      const prev = state.foodSm;
+      const pool = state.food ? PLACES.filter(p => p.foodLg === state.food) : PLACES.filter(p => p.foodLg !== '여행');
+      const counts = {};
+      pool.forEach(p => {
+        const sm = String(p.foodSm || '').trim();
+        if (!sm) return;
+        counts[sm] = (counts[sm] || 0) + 1;
+      });
+      const list = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, 'ko'));
+      elFFoodSm.innerHTML = '<option value="">전체</option>';
+      list.forEach(sm => {
+        const opt = document.createElement('option');
+        opt.value = sm;
+        opt.textContent = sm + ' (' + counts[sm] + ')';
+        elFFoodSm.appendChild(opt);
+      });
+      if (prev && counts[prev]) elFFoodSm.value = prev;
+      else { state.foodSm = ''; elFFoodSm.value = ''; }
+    }
+
+    function updateRandomScopeLabel() {
+      if (!elRandomScope) return;
+      const eatPool = state.filtered.filter(p => p.foodLg !== '여행');
+      const parts = [];
+      if (state.cat) parts.push(state.cat);
+      if (state.region) parts.push(state.region);
+      if (state.food) parts.push(state.food);
+      if (state.foodSm) parts.push(state.foodSm);
+      const label = parts.length ? parts.join(' · ') : '전체 (위 지역 선택 권장)';
+      elRandomScope.textContent = '랜덤 범위: ' + label + ' · ' + eatPool.length.toLocaleString() + '곳';
+    }
+
     function applyFilters(shouldFit) {
       if (shouldFit && state.selectedId !== null) {
         state.selectedId = null;
@@ -826,6 +879,7 @@
         if (state.cat && p.cat !== state.cat) return false;
         if (state.region && p.region !== state.region && p.dong !== state.region) return false;
         if (state.food && p.foodLg !== state.food) return false;
+        if (state.foodSm && String(p.foodSm || '').trim() !== state.foodSm) return false;
         if (state.source) {
           const sMatch = (p.source && p.source.includes(state.source)) || (p.dupSource && p.dupSource.includes(state.source));
           if (!sMatch) return false;
@@ -888,6 +942,7 @@
       const total = state.filtered.length;
       elCountBadge.textContent = total.toLocaleString() + '곳';
       elFloatCount.textContent = total.toLocaleString();
+      updateRandomScopeLabel();
 
       if (total === 0) {
         elList.innerHTML = '<div class="text-center py-12 px-4 text-xs text-gray-400">조건에 맞는 맛집이 없습니다.<br>필터를 완화하거나 초기화해 보세요.</div>';
@@ -1308,6 +1363,8 @@
       }
       document.getElementById('d-rating-input').value = (p.rating !== null && p.rating !== undefined) ? p.rating : '';
       renderGuestRows(p.guestRatings || '');
+      const cInput = document.getElementById('d-comment-input');
+      if (cInput) cInput.value = p.comment || '';
       const vBtn = document.getElementById('btn-toggle-visit');
       if (p.visited) {
         vBtn.textContent = '방문 완료';
@@ -1395,7 +1452,8 @@
     // Bind events
     elFCat.addEventListener('change', () => { state.cat = elFCat.value; state.displayLimit = 120; updateRegionOptions(); applyFilters(true); });
     elFRegion.addEventListener('change', () => { state.region = elFRegion.value; state.displayLimit = 120; applyFilters(true); });
-    elFFood.addEventListener('change', () => { state.food = elFFood.value; state.displayLimit = 120; applyFilters(false); });
+    elFFood.addEventListener('change', () => { state.food = elFFood.value; state.foodSm = ''; populateFoodSmOptions(); state.displayLimit = 120; applyFilters(false); });
+    elFFoodSm.addEventListener('change', () => { state.foodSm = elFFoodSm.value; state.displayLimit = 120; applyFilters(false); });
     elFSource.addEventListener('change', () => { state.source = elFSource.value; state.displayLimit = 120; applyFilters(false); });
     elFRating.addEventListener('change', () => { state.rating = elFRating.value; state.displayLimit = 120; applyFilters(false); });
     elFSeason.addEventListener('change', () => { state.season = elFSeason.value; state.displayLimit = 120; applyFilters(false); });
@@ -1419,10 +1477,10 @@
     elSort.addEventListener('change', () => { state.sort = elSort.value; applyFilters(false); });
 
     function resetAllFilters() {
-      state.cat = ''; state.region = ''; state.food = ''; state.query = ''; state.source = ''; state.rating = '';
+      state.cat = ''; state.region = ''; state.food = ''; state.foodSm = ''; state.query = ''; state.source = ''; state.rating = '';
       state.season = ''; state.indoor = ''; state.sort = 'default';
       state.boundsOnly = false; state.selectedId = null;
-      elFCat.value = ''; elFFood.value = ''; elFQuery.value = ''; elFSource.value = ''; elFRating.value = '';
+      elFCat.value = ''; elFFood.value = ''; if (elFFoodSm) elFFoodSm.value = ''; elFQuery.value = ''; populateFoodSmOptions(); elFSource.value = ''; elFRating.value = '';
       elFSeason.value = ''; elFIndoor.value = ''; elSort.value = 'default';
       elDetail.classList.add('hidden'); updateBackBtnStyle();
       document.getElementById('btn-bounds-filter').classList.remove('bg-emerald-600', 'text-white', 'border-emerald-600');
@@ -1435,11 +1493,13 @@
     document.getElementById('btn-map-reset').addEventListener('click', resetAllFilters);
 
     document.getElementById('btn-random').addEventListener('click', () => {
-      if (state.filtered.length === 0) { showToast('조건에 맞는 맛집이 없습니다.'); return; }
-      const pick = state.filtered[Math.floor(Math.random() * state.filtered.length)];
+      const eatPool = state.filtered.filter(p => p.foodLg !== '여행');
+      if (eatPool.length === 0) { showToast('현재 선택한 지역·조건에 맞는 맛집이 없습니다.'); return; }
+      const pick = eatPool[Math.floor(Math.random() * eatPool.length)];
       if (window.innerWidth <= 900) { state.filterOpen = false; state.listOpen = true; syncPanels(); }
       selectPlace(pick.id, true);
-      showToast('오늘의 추천: ' + pick.name);
+      const hint = (!state.cat && !state.region) ? ' (위에서 지역/구를 먼저 고르면 해당 동네만 뽑혀요!)' : '';
+      showToast('오늘의 추천: ' + pick.name + hint);
     });
 
     elList.addEventListener('click', e => {
@@ -1460,7 +1520,9 @@
       p.rating = (val !== null && !isNaN(val)) ? val : null;
       const guestStr = collectGuestRatings();
       p.guestRatings = guestStr;
-      overrides[p.id] = Object.assign({}, overrides[p.id], { rating: p.rating, guestRatings: p.guestRatings });
+      const cInput = document.getElementById('d-comment-input');
+      p.comment = cInput ? cInput.value.trim() : '';
+      overrides[p.id] = Object.assign({}, overrides[p.id], { rating: p.rating, guestRatings: p.guestRatings, comment: p.comment });
       saveOverrides();
       const synced = await pushUpdateToSheet(p);
       applyFilters(false);
