@@ -334,13 +334,19 @@
           <span id="d-dup" class="hidden px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium"></span>
         </div>
 
-        <div class="mt-3 pt-2.5 border-t border-gray-100 flex items-center gap-2">
-          <div class="flex items-center gap-1.5 flex-1">
-            <label for="d-rating-input" class="text-[11px] font-medium text-gray-500 shrink-0">평점</label>
-            <input id="d-rating-input" type="number" min="0.5" max="10" step="0.5" placeholder="-" class="w-16 px-2 py-1 text-xs border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <button id="btn-save-rating" class="px-2 py-1 text-[11px] font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">저장</button>
+        <div class="mt-3 pt-2.5 border-t border-gray-100 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <label for="d-rating-input" class="text-[11px] font-medium text-gray-500 shrink-0 w-9">평점</label>
+              <input id="d-rating-input" type="number" min="0.5" max="10" step="0.5" placeholder="-" class="w-16 px-2 py-1 text-xs border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button id="btn-save-rating" class="px-2.5 py-1 text-[11px] font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition shrink-0">저장</button>
+            </div>
+            <button id="btn-toggle-visit" class="px-2.5 py-1 text-[11px] font-medium rounded-lg border transition shrink-0"></button>
           </div>
-          <button id="btn-toggle-visit" class="px-2.5 py-1 text-[11px] font-medium rounded-lg border transition"></button>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-medium text-gray-500">게스트 평점 <span class="text-[10px] font-normal text-gray-400">(입력하면 아래 칸이 자동 생성)</span></div>
+            <div id="d-guest-list" class="space-y-1.5"></div>
+          </div>
         </div>
         <div id="save-hint" class="text-[10px] text-gray-400 mt-1">구글 시트 연동 전에는 현재 브라우저에만 저장됩니다.</div>
 
@@ -697,6 +703,7 @@
               name: name,
               source: String(it.source || '').trim(),
               rating: (it.rating === '' || it.rating === null || it.rating === undefined) ? null : Number(it.rating),
+              guestRatings: String(it.guestRatings !== undefined ? it.guestRatings : (it.guestRating !== undefined && it.guestRating !== null ? it.guestRating : '')).trim(),
               visited: it.visited === '방문' || it.visited === '방문 완료',
               dupSource: String(it.dupSource || '').trim(),
               mapUrl: it.mapUrl || ('https://map.naver.com/p/search/' + encodeURIComponent(((dong || reg || '') + ' ' + name).trim())),
@@ -735,6 +742,7 @@
             foodLg: p.foodLg,
             type: p.foodLg === '여행' ? 'travel' : 'matjip',
             rating: p.rating === null ? '' : p.rating,
+            guestRatings: (p.guestRatings === null || p.guestRatings === undefined) ? '' : String(p.guestRatings),
             visited: p.visited ? '방문 완료' : '미방문',
           }),
         });
@@ -1149,6 +1157,136 @@
       }
     }
 
+
+    function parseGuestRatings(raw) {
+      if (raw === null || raw === undefined) return [];
+      const s = String(raw).trim();
+      if (!s) return [];
+      const list = [];
+      s.split(',').forEach(part => {
+        const t = part.trim();
+        if (!t) return;
+        const idx = t.lastIndexOf(':');
+        if (idx !== -1) {
+          list.push({ name: t.slice(0, idx).trim(), score: t.slice(idx + 1).trim() });
+        } else if (!isNaN(parseFloat(t)) && isFinite(t)) {
+          list.push({ name: '', score: t });
+        } else {
+          list.push({ name: t, score: '' });
+        }
+      });
+      return list;
+    }
+
+    function createGuestRow(nameVal, scoreVal) {
+      const container = document.getElementById('d-guest-list');
+      const row = document.createElement('div');
+      row.className = 'guest-row flex items-center gap-1.5';
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.placeholder = '게스트 이름';
+      nameInput.value = nameVal || '';
+      nameInput.className = 'guest-name flex-1 min-w-0 px-2 py-1 text-xs border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500';
+
+      const scoreInput = document.createElement('input');
+      scoreInput.type = 'number';
+      scoreInput.min = '0.5';
+      scoreInput.max = '10';
+      scoreInput.step = '0.5';
+      scoreInput.placeholder = '점수';
+      scoreInput.value = (scoreVal !== undefined && scoreVal !== null) ? scoreVal : '';
+      scoreInput.className = 'guest-score w-14 px-2 py-1 text-xs border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0';
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.title = '삭제';
+      delBtn.textContent = '×';
+      delBtn.className = 'guest-del w-5 h-5 flex items-center justify-center rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 text-sm leading-none transition shrink-0';
+
+      const syncDelVisibility = () => {
+        const hasVal = nameInput.value.trim() !== '' || scoreInput.value.trim() !== '';
+        const rows = container.querySelectorAll('.guest-row');
+        delBtn.style.visibility = (hasVal || rows.length > 1) ? 'visible' : 'hidden';
+      };
+
+      const onInputChange = () => {
+        ensureTrailingEmptyGuestRow();
+        syncAllGuestDelButtons();
+      };
+
+      nameInput.addEventListener('input', onInputChange);
+      scoreInput.addEventListener('input', onInputChange);
+      delBtn.addEventListener('click', () => {
+        row.remove();
+        ensureTrailingEmptyGuestRow();
+        syncAllGuestDelButtons();
+      });
+
+      row.appendChild(nameInput);
+      row.appendChild(scoreInput);
+      row.appendChild(delBtn);
+      return row;
+    }
+
+    function ensureTrailingEmptyGuestRow() {
+      const container = document.getElementById('d-guest-list');
+      if (!container) return;
+      const rows = container.querySelectorAll('.guest-row');
+      if (rows.length === 0) {
+        container.appendChild(createGuestRow('', ''));
+        return;
+      }
+      const last = rows[rows.length - 1];
+      const ln = last.querySelector('.guest-name').value.trim();
+      const ls = last.querySelector('.guest-score').value.trim();
+      if (ln !== '' || ls !== '') {
+        container.appendChild(createGuestRow('', ''));
+      }
+    }
+
+    function syncAllGuestDelButtons() {
+      const container = document.getElementById('d-guest-list');
+      if (!container) return;
+      const rows = container.querySelectorAll('.guest-row');
+      rows.forEach((r, idx) => {
+        const hasVal = r.querySelector('.guest-name').value.trim() !== '' || r.querySelector('.guest-score').value.trim() !== '';
+        const btn = r.querySelector('.guest-del');
+        if (btn) btn.style.visibility = (hasVal && idx < rows.length - 1) || (hasVal && rows.length > 1) ? 'visible' : 'hidden';
+      });
+    }
+
+    function renderGuestRows(raw) {
+      const container = document.getElementById('d-guest-list');
+      if (!container) return;
+      container.innerHTML = '';
+      const entries = parseGuestRatings(raw);
+      entries.forEach(e => {
+        container.appendChild(createGuestRow(e.name, e.score));
+      });
+      ensureTrailingEmptyGuestRow();
+      syncAllGuestDelButtons();
+    }
+
+    function collectGuestRatings() {
+      const container = document.getElementById('d-guest-list');
+      if (!container) return '';
+      const parts = [];
+      container.querySelectorAll('.guest-row').forEach(r => {
+        const name = r.querySelector('.guest-name').value.trim().replace(/,/g, ' ');
+        const rawScore = r.querySelector('.guest-score').value.trim();
+        let score = '';
+        if (rawScore !== '') {
+          const n = parseFloat(rawScore);
+          if (!isNaN(n)) score = String(Math.max(0.5, Math.min(10, n)));
+        }
+        if (name && score) parts.push(name + ': ' + score);
+        else if (name) parts.push(name);
+        else if (score) parts.push('게스트: ' + score);
+      });
+      return parts.join(', ');
+    }
+
     function selectPlace(id, panToMap) {
       state.selectedId = id;
       const p = PLACES.find(x => x.id === id);
@@ -1166,6 +1304,7 @@
         dupEl.classList.add('hidden');
       }
       document.getElementById('d-rating-input').value = (p.rating !== null && p.rating !== undefined) ? p.rating : '';
+      renderGuestRows(p.guestRatings || '');
       const vBtn = document.getElementById('btn-toggle-visit');
       if (p.visited) {
         vBtn.textContent = '방문 완료';
@@ -1316,7 +1455,9 @@
       const rawVal = document.getElementById('d-rating-input').value.trim();
       const val = rawVal === '' ? null : Math.max(0.5, Math.min(10, parseFloat(rawVal)));
       p.rating = (val !== null && !isNaN(val)) ? val : null;
-      overrides[p.id] = Object.assign({}, overrides[p.id], { rating: p.rating });
+      const guestStr = collectGuestRatings();
+      p.guestRatings = guestStr;
+      overrides[p.id] = Object.assign({}, overrides[p.id], { rating: p.rating, guestRatings: p.guestRatings });
       saveOverrides();
       const synced = await pushUpdateToSheet(p);
       applyFilters(false);
