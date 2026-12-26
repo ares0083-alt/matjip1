@@ -305,6 +305,13 @@
     #m-overlay-bar.lvl3 #m-overlay-back {
       background: #2563eb !important;
     }
+    #m-overlay-bar.lvl4 {
+      background: #f5f3ff !important;
+      box-shadow: inset 0 0 0 2px #7c3aed !important;
+    }
+    #m-overlay-bar.lvl4 #m-overlay-back {
+      background: #7c3aed !important;
+    }
     #m-overlay-back {
       flex-shrink: 0;
       display: inline-flex;
@@ -693,7 +700,12 @@
         bottom: 10px !important;
       }
     }
-</style>
+    #world-map .leaflet-top.leaflet-right {
+      top: 50% !important;
+      transform: translateY(-50%) !important;
+      right: 6px !important;
+    }
+  </style>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#059669" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -701,6 +713,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="맛집지도" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <div id="app">
@@ -927,6 +941,7 @@
     <!-- 3열: 네이버 지도 영역 -->
     <main id="map-container">
       <div id="map"></div>
+      <div id="world-map" style="display:none;position:absolute;inset:0;width:100%;height:100%;z-index:20;"></div>
 
 
       <!-- Setup overlay shown ONLY when NAVER_MAP_KEY_ID is not yet set / fails to load -->
@@ -1133,6 +1148,7 @@
       visitFilter: '',
       legendExpanded: false,
       season: '',
+      travelMonth: '',
       indoor: '',
       sort: 'default',
       boundsOnly: false,
@@ -1520,6 +1536,11 @@
             return false;
           }
         }
+        if (state.travelMonth) {
+          const sm = String(p.foodSm || '');
+          const mRe = new RegExp('(^|[^0-9])' + state.travelMonth + '월');
+          if (!mRe.test(sm)) return false;
+        }
         if (state.indoor && p.indoor !== state.indoor) return false;
         if (q) {
           const hay = (p.name + ' ' + p.foodLg + ' ' + p.foodSm + ' ' + p.region + ' ' + p.dong).toLowerCase();
@@ -1551,16 +1572,15 @@
       }
 
       state.filtered = res;
+      if (typeof syncMapEngine === 'function') syncMapEngine(shouldFit);
       renderList();
       renderMarkers();
       renderLegend();
 
-      if (shouldFit && naverMap && res.length > 0 && !state.boundsOnly) {
-        if (state.cat === '해외' && !state.region) {
-          // 해외 전체 선택 시 태평양 한가운데로 튕기지 않고, 해외 맛집이 가장 많은 동아시아(일본·대만·홍콩·마카오) 중심으로 이동
-          naverMap.setCenter(new naver.maps.LatLng(33.5, 130.0));
-          naverMap.setZoom(5);
-        } else {
+      if (shouldFit && res.length > 0 && !state.boundsOnly) {
+        if (isWorldMapActive && worldMap) {
+          fitWorldBounds();
+        } else if (naverMap) {
           const nb = new naver.maps.LatLngBounds();
           res.forEach(p => nb.extend(new naver.maps.LatLng(p.lat, p.lng)));
           naverMap.fitBounds(nb, { top: 90, right: 50, bottom: 60, left: 50 });
@@ -1849,7 +1869,139 @@
       if (typeof showToast === 'function') showToast(ok ? '구글 시트에 저장했어요!' : '브라우저에 임시 저장했어요.');
     };
 
+
+    // --- 해외 전용 세계 지도 (Leaflet + OpenStreetMap, API 키 불필요) ---
+    let worldMap = null;
+    let worldLayer = null;
+    let isWorldMapActive = false;
+
+    function ensureWorldMap() {
+      if (worldMap || typeof L === 'undefined') return worldMap;
+      const el = document.getElementById('world-map');
+      if (!el) return null;
+      worldMap = L.map(el, {
+        center: [30, 125],
+        zoom: 3,
+        minZoom: 2,
+        maxZoom: 18,
+        worldCopyJump: true,
+        zoomControl: false,
+      });
+      L.control.zoom({ position: 'topright' }).addTo(worldMap);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(worldMap);
+      worldLayer = L.layerGroup().addTo(worldMap);
+      worldMap.on('click', () => {
+        if (typeof mListOpen !== 'undefined' && mListOpen && typeof setMobileListOpen === 'function') {
+          setMobileListOpen(false);
+        }
+        if (activeInfoWindow || state.selectedId !== null) {
+          if (activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+          state.selectedId = null;
+          renderMarkers();
+        }
+      });
+      worldMap.on('moveend', () => {
+        if (isWorldMapActive && typeof renderMobileSideList === 'function') {
+          renderMobileSideList();
+        }
+      });
+      return worldMap;
+    }
+
+    function syncMapEngine(shouldFit) {
+      const wantWorld = (state.cat === '해외');
+      const wmEl = document.getElementById('world-map');
+      const nmEl = document.getElementById('map');
+      if (!wmEl || !nmEl) return;
+
+      if (wantWorld && typeof L !== 'undefined') {
+        ensureWorldMap();
+        isWorldMapActive = true;
+        wmEl.style.display = 'block';
+        nmEl.style.visibility = 'hidden';
+        if (worldMap) {
+          setTimeout(() => {
+            worldMap.invalidateSize();
+            if (shouldFit) fitWorldBounds();
+          }, 40);
+        }
+      } else {
+        isWorldMapActive = false;
+        wmEl.style.display = 'none';
+        nmEl.style.visibility = 'visible';
+        if (naverMap && typeof naver !== 'undefined') {
+          setTimeout(() => naver.maps.Event.trigger(naverMap, 'resize'), 40);
+        }
+      }
+    }
+
+    function fitWorldBounds() {
+      if (!worldMap) return;
+      const pts = state.filtered.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && (p.lat !== 0 || p.lng !== 0));
+      if (pts.length === 0) {
+        worldMap.setView([25, 20], 2);
+        return;
+      }
+      if (!state.region && pts.length > 10) {
+        // 해외 전체 보기: 세계 지도 전체가 한눈에 들어오도록!
+        const b = L.latLngBounds(pts.map(p => [p.lat, p.lng]));
+        worldMap.fitBounds(b, { padding: [70, 50], maxZoom: 4 });
+      } else {
+        const b = L.latLngBounds(pts.map(p => [p.lat, p.lng]));
+        worldMap.fitBounds(b, { padding: [70, 50], maxZoom: 12 });
+      }
+    }
+
+    function renderWorldMarkers() {
+      if (!worldMap || !worldLayer) return;
+      worldLayer.clearLayers();
+      let items = state.filtered;
+      if (typeof mExpandedSm !== 'undefined' && mExpandedSm) {
+        items = items.filter(p => {
+          const sm = (p.foodSm && String(p.foodSm).trim()) ? String(p.foodSm).trim() : (p.foodLg || '기타');
+          return sm === mExpandedSm;
+        });
+      }
+      if (typeof mExpandedRating !== 'undefined' && mExpandedRating) {
+        items = items.filter(p => getRatingBucket(p) === mExpandedRating);
+      }
+      const isSub = Boolean(state.foodSm || state.region || state.season || (typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating));
+      items.forEach(p => {
+        if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
+        const isSel = p.id === state.selectedId;
+        const radius = isSel ? 11 : (isSub ? 9 : 7);
+        const color = getDotColor(p);
+        const m = L.circleMarker([p.lat, p.lng], {
+          radius: radius,
+          fillColor: color,
+          color: '#ffffff',
+          weight: isSel ? 3 : 2,
+          opacity: 1,
+          fillOpacity: 0.92,
+        });
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectPlace(p.id, false);
+        });
+        m.addTo(worldLayer);
+      });
+    }
+
     function renderMarkers() {
+      if (isWorldMapActive && worldMap) {
+        renderWorldMarkers();
+        if (state.selectedId !== null) {
+          const sel = PLACES.find(x => x.id === state.selectedId);
+          if (sel) openPlacePopup(sel, null);
+        } else if (activeInfoWindow) {
+          activeInfoWindow.close();
+          activeInfoWindow = null;
+        }
+        return;
+      }
       if (!naverMap) return;
 
       if (state.selectedId !== null) {
@@ -2452,7 +2604,7 @@
 
     function resetAllFilters() {
       state.cat = ''; state.region = ''; state.food = ''; state.foodSm = ''; state.query = ''; state.source = ''; state.rating = ''; state.visitFilter = '';
-      state.season = ''; state.indoor = ''; state.sort = 'default';
+      state.season = ''; state.travelMonth = ''; state.indoor = ''; state.sort = 'default';
       state.boundsOnly = false; state.selectedId = null;
       elFCat.value = ''; elFFood.value = ''; if (elFFoodSm) elFFoodSm.value = ''; elFQuery.value = ''; populateFoodSmOptions(); elFSource.value = ''; elFRating.value = ''; if (elFVisit) elFVisit.value = '';
       elFSeason.value = ''; elFIndoor.value = ''; elSort.value = 'default';
@@ -2682,7 +2834,7 @@
     ];
     let mRowIndex = 1; // 기본 시작: 음식
     let mOverlay = null; // current top overlay: null | { type, parent, level }
-    let mOverlayPrev = null; // saved level-2 overlay when drilling into level-3
+    let mOverlayStack = []; // history stack for stepping back 4 -> 3 -> 2 -> 1
     let mListOpen = false;
     let mListLimit = 60;
 
@@ -2725,15 +2877,18 @@
 
     function closeOverlay() {
       mOverlay = null;
-      mOverlayPrev = null;
+      mOverlayStack = [];
       if (elMOverlayBar) {
-        elMOverlayBar.classList.remove('open', 'lvl3');
+        elMOverlayBar.classList.remove('open', 'lvl3', 'lvl4');
       }
     }
     function stepBackOverlay() {
-      if (mOverlayPrev) {
-        mOverlay = mOverlayPrev;
-        mOverlayPrev = null;
+      if (mOverlay && mOverlay.type === 'travel_month') {
+        state.travelMonth = '';
+      }
+      if (mOverlayStack.length > 0) {
+        mOverlay = mOverlayStack.pop();
+        if (typeof applyFilters === 'function') applyFilters(false);
         renderOverlay();
       } else {
         closeOverlay();
@@ -2758,10 +2913,11 @@
     function renderOverlay() {
       if (!elMOverlayBar || !elMOverlayScroll || !elMOverlayBack) return;
       if (!mOverlay) {
-        elMOverlayBar.classList.remove('open', 'lvl3');
+        elMOverlayBar.classList.remove('open', 'lvl3', 'lvl4');
         return;
       }
       elMOverlayBar.classList.toggle('lvl3', mOverlay.level === 3);
+      elMOverlayBar.classList.toggle('lvl4', mOverlay.level === 4);
       elMOverlayBack.textContent = '← ' + mOverlay.parent;
       let items = [];
 
@@ -2780,11 +2936,30 @@
         smList.forEach(sm => {
           items.push({ label: sm, val: sm, active: state.foodSm === sm });
         });
+      } else if (mOverlay.type === 'travel_region') {
+        // 여행 2중(민트): 선택된 분류(서울/경기/지방/해외)의 세부 지역(region) 목록 먼저 표시
+        const pool = PLACES.filter(p => p.foodLg === '여행' && (!state.cat || p.cat === state.cat));
+        const counts = {};
+        pool.forEach(p => { if (p.region) counts[p.region] = (counts[p.region] || 0) + 1; });
+        items = [{ label: '전체', val: '', active: !state.region }];
+        Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).forEach(([r, cnt]) => {
+          items.push({ label: r + ' (' + cnt + ')', val: r, active: state.region === r });
+        });
       } else if (mOverlay.type === 'travel') {
         const seasons = ['봄', '여름', '가을', '겨울', '사계절'];
         items = [{ label: '전체', val: '', active: !state.season }];
         seasons.forEach(sv => {
           items.push({ label: sv, val: sv, active: state.season === sv });
+        });
+      } else if (mOverlay.type === 'travel_month') {
+        const SEASON_MONTHS = { '봄': ['3','4','5'], '여름': ['6','7','8'], '가을': ['9','10','11'], '겨울': ['12','1','2'] };
+        const months = SEASON_MONTHS[state.season] || [];
+        const pool = PLACES.filter(p => p.foodLg === '여행' && (!state.cat || p.cat === state.cat) && (!state.region || p.region === state.region));
+        items = [{ label: '전체', val: '', active: !state.travelMonth }];
+        months.forEach(mo => {
+          const mRe = new RegExp('(^|[^0-9])' + mo + '월');
+          const cnt = pool.filter(p => mRe.test(String(p.foodSm || ''))).length;
+          items.push({ label: mo + '월' + (cnt ? ' (' + cnt + ')' : ''), val: mo, active: state.travelMonth === mo });
         });
       } else if (mOverlay.type === 'food_to_region') {
         // 3중(파랑): 선택된 음식(대+소분류)이 실제로 있는 지역(서울·경기·지방·해외)
@@ -2794,6 +2969,15 @@
         items = [{ label: '전체', val: '', active: !state.cat }];
         ['서울', '경기', '지방', '해외'].forEach(c => {
           if (counts[c]) items.push({ label: c + ' (' + counts[c] + ')', val: c, active: state.cat === c });
+        });
+      } else if (mOverlay.type === 'food_to_country') {
+        // 4중(보라): 3중에서 '해외' 선택 시 해당 음식이 있는 나라(region)별 구분
+        const pool = PLACES.filter(p => p.cat === '해외' && p.foodLg === state.food && (!state.foodSm || String(p.foodSm || '').trim() === state.foodSm));
+        const counts = {};
+        pool.forEach(p => { if (p.region) counts[p.region] = (counts[p.region] || 0) + 1; });
+        items = [{ label: '전체', val: '', active: !state.region }];
+        Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).forEach(([c, cnt]) => {
+          items.push({ label: c + ' (' + cnt + ')', val: c, active: state.region === c });
         });
       } else if (mOverlay.type === 'region_to_food') {
         // 3중(파랑): 선택된 지역(시·도 + 구/도시)에 실제로 있는 음식 대분류
@@ -2831,7 +3015,7 @@
             const sr = document.getElementById('f-region'); if (sr) sr.value = val;
             // 구/도시 선택 시 3중(파랑): 해당 지역에 있는 음식 분류 표시!
             if (val) {
-              mOverlayPrev = mOverlay;
+              mOverlayStack.push(mOverlay);
               mOverlay = { type: 'region_to_food', parent: val, level: 3 };
             }
           } else if (mOverlay.type === 'food') {
@@ -2842,16 +3026,43 @@
             const ssm = document.getElementById('f-food-sm'); if (ssm) ssm.value = val;
             // 소분류(예: 비빔밥·덮밥) 선택 시 3중(파랑): 해당 음식이 있는 지역 표시!
             if (val) {
-              mOverlayPrev = mOverlay;
+              mOverlayStack.push(mOverlay);
               mOverlay = { type: 'food_to_region', parent: val, level: 3 };
+            }
+          } else if (mOverlay.type === 'travel_region') {
+            state.region = val;
+            state.season = '';
+            const sr = document.getElementById('f-region'); if (sr) sr.value = val;
+            const ss = document.getElementById('f-season'); if (ss) ss.value = '';
+            if (val) {
+              mOverlayStack.push(mOverlay);
+              mOverlay = { type: 'travel', parent: val, level: 3 };
             }
           } else if (mOverlay.type === 'travel') {
             state.season = val;
+            state.travelMonth = '';
             const ss = document.getElementById('f-season'); if (ss) ss.value = val;
+            if (['봄', '여름', '가을', '겨울'].includes(val)) {
+              const nextLvl = Math.min(4, (mOverlay.level || 2) + 1);
+              mOverlayStack.push(mOverlay);
+              mOverlay = { type: 'travel_month', parent: val, level: nextLvl };
+            }
+          } else if (mOverlay.type === 'travel_month') {
+            state.travelMonth = val;
           } else if (mOverlay.type === 'food_to_region') {
             state.cat = val;
             state.region = '';
             const sc = document.getElementById('f-cat'); if (sc) sc.value = val;
+            // 3중에서 '해외' 선택 시 4중(보라): 나라별 구분!
+            if (val === '해외') {
+              mOverlayStack.push(mOverlay);
+              mOverlay = { type: 'food_to_country', parent: '해외', level: 4 };
+            }
+          } else if (mOverlay.type === 'food_to_country') {
+            state.cat = '해외';
+            state.region = val;
+            if (typeof updateRegionOptions === 'function') updateRegionOptions();
+            const sr = document.getElementById('f-region'); if (sr) sr.value = val;
           } else if (mOverlay.type === 'region_to_food') {
             state.food = val;
             state.foodSm = '';
@@ -2964,24 +3175,26 @@
             state.cat = val;
             state.region = '';
             state.season = '';
+            state.travelMonth = '';
             const sc = document.getElementById('f-cat'); if (sc) sc.value = val;
             if (typeof updateRegionOptions === 'function') updateRegionOptions();
-            mOverlayPrev = null; mOverlay = val ? { type: 'region', parent: val, level: 2 } : null;
+            mOverlayStack = []; mOverlay = val ? { type: 'region', parent: val, level: 2 } : null;
           } else if (k === 'food') {
             state.food = val;
             state.foodSm = '';
             state.season = '';
+            state.travelMonth = '';
             const sf = document.getElementById('f-food'); if (sf) sf.value = val;
             if (typeof populateFoodSmOptions === 'function') populateFoodSmOptions();
             if (val) {
               const smList = getSimplifiedFoodSm(val);
-              mOverlayPrev = null; mOverlay = smList.length ? { type: 'food', parent: val, level: 2 } : null;
+              mOverlayStack = []; mOverlay = smList.length ? { type: 'food', parent: val, level: 2 } : null;
             } else {
               mOverlay = null;
             }
           } else if (k === 'source') {
             // 출처 선택 시 이전 지역/음식/여행/계절 필터를 비워 해당 출처 전체가 지도에 뜨게 함
-            state.cat = ''; state.region = ''; state.food = ''; state.foodSm = ''; state.season = '';
+            state.cat = ''; state.region = ''; state.food = ''; state.foodSm = ''; state.season = ''; state.travelMonth = '';
             state.source = val;
             const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
             const sf = document.getElementById('f-food'); if (sf) sf.value = '';
@@ -2993,6 +3206,7 @@
             closeOverlay();
           } else if (k === 'travel') {
             state.season = '';
+            state.travelMonth = '';
             state.foodSm = '';
             state.source = '';
             state.region = '';
@@ -3010,13 +3224,13 @@
               state.food = '여행';
               const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
               const sf = document.getElementById('f-food'); if (sf) sf.value = '여행';
-              mOverlayPrev = null; mOverlay = { type: 'travel', parent: '여행 전체', level: 2 };
+              mOverlayStack = []; mOverlay = { type: 'travel', parent: '여행 전체', level: 2 };
             } else {
               state.cat = val;
               state.food = '여행';
               const sc = document.getElementById('f-cat'); if (sc) sc.value = val;
               const sf = document.getElementById('f-food'); if (sf) sf.value = '여행';
-              mOverlayPrev = null; mOverlay = { type: 'travel', parent: '여행 ' + val, level: 2 };
+              mOverlayStack = []; mOverlay = { type: 'travel_region', parent: '여행 ' + val, level: 2 };
             }
           }
           mListLimit = 60;
@@ -3133,6 +3347,11 @@
     }
 
     function getViewportFiltered() {
+      if (isWorldMapActive && worldMap) {
+        const b = worldMap.getBounds();
+        if (!b) return state.filtered;
+        return state.filtered.filter(p => p.lat && p.lng && b.contains([p.lat, p.lng]));
+      }
       if (!naverMap || typeof naver === 'undefined') return state.filtered;
       const b = naverMap.getBounds();
       if (!b) return state.filtered;
