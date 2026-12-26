@@ -172,7 +172,87 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
-  </style>
+  
+    /* 모바일 전용 레이아웃 (PC 화면 영향 없음) */
+    @media (max-width: 900px) {
+      #map-top-controls {
+        top: 8px !important;
+        left: 8px !important;
+        right: 8px !important;
+        max-width: none !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+      }
+      #legend-wrap {
+        justify-content: flex-start !important;
+      }
+      #map-legend {
+        width: 100% !important;
+        justify-content: flex-start !important;
+        padding: 5px 8px !important;
+      }
+      #map-action-row {
+        justify-content: flex-start !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        padding-bottom: 2px !important;
+        -webkit-overflow-scrolling: touch;
+      }
+      #map-action-row::-webkit-scrollbar { display: none; }
+      #map-action-row > button,
+      #map-action-row > button span {
+        white-space: nowrap !important;
+      }
+      #map-top-controls > div:nth-child(3) {
+        justify-content: flex-end !important;
+      }
+      #mobile-bottom-nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 450;
+        height: 58px;
+        background: rgba(255,255,255,0.97);
+        backdrop-filter: blur(8px);
+        border-top: 1px solid #e2e8f0;
+        box-shadow: 0 -4px 20px rgba(15,23,42,0.08);
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .m-tab-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+      }
+      .m-tab-btn > span:first-child { font-size: 16px; line-height: 1; }
+      .m-tab-btn.active { color: #059669; font-weight: 700; }
+      #btn-open-filter, #btn-open-list { display: none !important; }
+      #list-panel {
+        bottom: 58px !important;
+        height: calc(64vh - 58px) !important;
+      }
+      #filter-panel {
+        height: calc(100vh - 58px) !important;
+      }
+    }
+</style>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="맛집지도" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
 </head>
 <body>
   <div id="app">
@@ -399,11 +479,7 @@
     <!-- 3열: 네이버 지도 영역 -->
     <main id="map-container">
       <div id="map"></div>
-      <div id="bookmark-bar" class="hidden absolute top-14 left-3 right-3 z-[300] flex items-center gap-1.5 bg-white/95 backdrop-blur border border-amber-200 shadow-md rounded-2xl px-2.5 py-1.5 overflow-x-auto">
-        <span class="text-[11px] font-bold text-amber-700 shrink-0 flex items-center gap-1">★ 북마크</span>
-        <div id="bookmark-chips" class="flex items-center gap-1.5 min-w-0"></div>
-        <button id="btn-clear-bookmarks" type="button" title="북마크 전체 삭제" class="ml-auto shrink-0 w-6 h-6 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">🗑</button>
-      </div>
+
 
       <!-- Setup overlay shown ONLY when NAVER_MAP_KEY_ID is not yet set / fails to load -->
       <div id="naver-setup-overlay" class="hidden absolute inset-0 z-[350] bg-slate-50/95 backdrop-blur-sm flex items-center justify-center p-6">
@@ -437,14 +513,14 @@
       </div>
 
       <!-- Top-right floating controls (3-row right-aligned layout) -->
-      <div class="absolute top-3 right-3 z-[400] pointer-events-none flex flex-col items-end gap-1.5 max-w-[calc(100%-1.5rem)]">
+      <div id="map-top-controls" class="absolute top-3 right-3 z-[400] pointer-events-none flex flex-col items-end gap-1.5 max-w-[calc(100%-1.5rem)]">
         <!-- Row 1: 클릭형 음식 대분류 칩 바 (맨 위) -->
-        <div class="w-full flex justify-end pointer-events-none">
+        <div id="legend-wrap" class="w-full flex justify-end pointer-events-none">
           <div id="map-legend" class="pointer-events-auto max-w-full flex items-center gap-1 overflow-x-auto no-scrollbar bg-white/95 backdrop-blur border border-gray-200 shadow-sm rounded-xl px-2 py-1 text-[11px] text-gray-700"></div>
         </div>
 
         <!-- Row 2: 현 지도에서 보기 + 음식별 색상 (+ 시트 새로고침) -->
-        <div class="flex items-center justify-end gap-1.5 pointer-events-auto flex-wrap">
+        <div id="map-action-row" class="flex items-center justify-end gap-1.5 pointer-events-auto flex-wrap">
           <button id="btn-bounds-filter" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <i data-lucide="scan-search" class="w-3.5 h-3.5"></i> 현 지도에서 보기
           </button>
@@ -465,7 +541,27 @@
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> 초기화
           </button>
         </div>
+
+        <!-- Row 4: 북마크 바 (겹침 방지) -->
+        <div id="bookmark-bar" class="hidden pointer-events-auto w-full max-w-full flex items-center gap-1.5 bg-white/95 backdrop-blur border border-amber-200 shadow-md rounded-xl px-2.5 py-1.5 overflow-x-auto no-scrollbar">
+          <span class="text-[11px] font-bold text-amber-700 shrink-0 flex items-center gap-1">★ 북마크</span>
+          <div id="bookmark-chips" class="flex items-center gap-1.5 min-w-0"></div>
+          <button id="btn-clear-bookmarks" type="button" title="북마크 전체 삭제" class="ml-auto shrink-0 w-6 h-6 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">🗑</button>
+        </div>
       </div>
+
+      <!-- 모바일 전용 하단 고정 탭 바 (<= 900px에서만 표시) -->
+      <nav id="mobile-bottom-nav" class="hidden">
+        <button type="button" id="m-tab-map" class="m-tab-btn active">
+          <span>🗺</span><span>지도</span>
+        </button>
+        <button type="button" id="m-tab-list" class="m-tab-btn">
+          <span>☰</span><span>목록 <b id="m-tab-count"></b></span>
+        </button>
+        <button type="button" id="m-tab-filter" class="m-tab-btn">
+          <span>🔍</span><span>필터</span>
+        </button>
+      </nav>
     </main>
   </div>
 
@@ -988,6 +1084,7 @@
       const total = state.filtered.length;
       elCountBadge.textContent = total.toLocaleString() + '곳';
       elFloatCount.textContent = total.toLocaleString();
+      const mtc = document.getElementById('m-tab-count'); if (mtc) mtc.textContent = '(' + total.toLocaleString() + ')';
       updateRandomScopeLabel();
 
       if (total === 0) {
@@ -1843,6 +1940,48 @@
     applyFilters(false);
     initNaverMap();
     loadFromSheet();
-  </script>
+  
+    // --- 모바일 하단 탭 바 제어 (지도 / 목록 / 필터) ---
+    function syncMobileTabs() {
+      const tMap = document.getElementById('m-tab-map');
+      const tList = document.getElementById('m-tab-list');
+      const tFilter = document.getElementById('m-tab-filter');
+      if (!tMap || !tList || !tFilter) return;
+      [tMap, tList, tFilter].forEach(b => b.classList.remove('active'));
+      if (state.filterOpen) tFilter.classList.add('active');
+      else if (state.listOpen) tList.classList.add('active');
+      else tMap.classList.add('active');
+    }
+
+    const elMTabMap = document.getElementById('m-tab-map');
+    const elMTabList = document.getElementById('m-tab-list');
+    const elMTabFilter = document.getElementById('m-tab-filter');
+    if (elMTabMap) elMTabMap.addEventListener('click', () => {
+      state.filterOpen = false;
+      state.listOpen = false;
+      syncPanels();
+      syncMobileTabs();
+    });
+    if (elMTabList) elMTabList.addEventListener('click', () => {
+      state.filterOpen = false;
+      state.listOpen = !state.listOpen;
+      syncPanels();
+      syncMobileTabs();
+    });
+    if (elMTabFilter) elMTabFilter.addEventListener('click', () => {
+      state.listOpen = false;
+      state.filterOpen = !state.filterOpen;
+      syncPanels();
+      syncMobileTabs();
+    });
+    syncMobileTabs();
+
+    // PWA 서비스워커 등록 (전체화면 앱 설치 지원)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+</script>
 </body>
 </html>
