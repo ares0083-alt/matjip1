@@ -115,8 +115,8 @@
       padding: 12px 14px;
       box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
       border: 1px solid #e5e7eb;
-      min-width: 210px;
-      max-width: 260px;
+      width: min(86vw, 276px);
+      max-width: 280px;
       font-family: inherit;
     }
 
@@ -290,7 +290,8 @@
       position: absolute;
       inset: 0;
       z-index: 5;
-      background: #ffffff;
+      background: #ecfdf5;
+      box-shadow: inset 0 0 0 2px #059669;
       border-radius: 15px;
       align-items: center;
       padding: 0 6px;
@@ -304,7 +305,7 @@
       gap: 3px;
       padding: 5px 10px;
       border-radius: 9999px;
-      background: #0f172a;
+      background: #059669;
       color: #ffffff;
       font-size: 11px;
       font-weight: 800;
@@ -391,7 +392,7 @@
       top: 100px;
       left: 10px;
       bottom: 16px;
-      width: 162px;
+      width: 132px;
       max-width: 46vw;
       z-index: 445;
       flex-direction: column;
@@ -597,38 +598,42 @@
       align-items: center;
     }
 
-    /* 4번: 오른쪽 세로 액션 버튼 줄 (모바일·와이드 공통) */
+    /* 2번 위치: 오른쪽 상단 가로 1줄 액션 버튼 바 */
     #map-top-controls {
       position: fixed !important;
       top: 60px !important;
       right: 10px !important;
       left: auto !important;
-      max-width: none !important;
+      max-width: calc(100vw - 118px) !important;
       width: auto !important;
-      flex-direction: column !important;
-      align-items: flex-end !important;
-      gap: 6px !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 5px !important;
       z-index: 445 !important;
+      overflow-x: auto !important;
+      flex-wrap: nowrap !important;
+      scrollbar-width: none !important;
     }
+    #map-top-controls::-webkit-scrollbar { display: none; }
     #map-action-row,
     #map-top-controls > div:nth-child(3) {
-      flex-direction: column !important;
-      align-items: flex-end !important;
+      flex-direction: row !important;
+      align-items: center !important;
       flex-wrap: nowrap !important;
-      gap: 6px !important;
+      gap: 5px !important;
     }
     #map-action-row > button,
     #map-top-controls > div:nth-child(3) > button {
-      width: 68px !important;
-      padding: 7px 4px !important;
-      flex-direction: column !important;
+      width: auto !important;
+      padding: 6px 9px !important;
+      flex-direction: row !important;
       justify-content: center !important;
       align-items: center !important;
-      gap: 3px !important;
-      font-size: 10px !important;
-      line-height: 1.15 !important;
+      gap: 4px !important;
+      font-size: 11px !important;
+      line-height: 1.1 !important;
       text-align: center !important;
-      border-radius: 12px !important;
+      border-radius: 9999px !important;
       white-space: nowrap !important;
     }
     #bookmark-bar {
@@ -666,11 +671,11 @@
         top: 96px;
         left: 8px;
         bottom: 12px;
-        width: 152px;
+        width: 124px;
       }
       #map-top-controls { top: 56px !important; right: 8px !important; }
       #map-action-row > button,
-      #map-top-controls > div:nth-child(3) > button { width: 64px !important; padding: 6px 4px !important; }
+      #map-top-controls > div:nth-child(3) > button { padding: 5px 8px !important; font-size: 10px !important; }
       #detail-card:not(.hidden) {
         right: auto !important;
         left: 50% !important;
@@ -1649,34 +1654,126 @@
         borderWidth: 0,
         backgroundColor: 'transparent',
         disableAnchor: true,
-        content: `
-          <div class="nm-info">
-            <div class="flex items-center justify-between gap-2">
-              <div class="font-bold text-gray-900 text-[13px] leading-snug">${escapeHtml(p.name)}</div>
-              <button type="button" class="iw-bookmark-btn" onclick="window.__toggleBookmarkById(${p.id})" style="padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid ${isBookmarked(p) ? '#fcd34d' : '#cbd5e1'};background:${isBookmarked(p) ? '#fef3c7' : '#f8fafc'};color:${isBookmarked(p) ? '#b45309' : '#334155'};">${isBookmarked(p) ? '★ 북마크됨' : '☆ 북마크'}</button>
+        zIndex: 600,
+        content: (() => {
+          const scoreOpts = (sel) => {
+            let s = '<option value="">미입력</option>';
+            for (let v = 10; v >= 0.5; v -= 0.5) {
+              const vs = v.toFixed(1);
+              const isSel = (sel !== '' && sel !== null && sel !== undefined && Number(sel).toFixed(1) === vs) ? 'selected' : '';
+              s += `<option value="${vs}" ${isSel}>${vs}</option>`;
+            }
+            return s;
+          };
+          const guestEntries = [];
+          String(p.guestRatings || '').split(/[,;\n]+/).forEach(part => {
+            const m = part.trim().match(/^(.+?)\s*[:：]?\s*(\d+(?:\.\d+)?)$/);
+            if (m) guestEntries.push({ name: m[1].trim(), score: Number(m[2]).toFixed(1) });
+          });
+          // 기존 게스트 목록 + 새 추가용 빈 줄 1개
+          const gRows = guestEntries.concat([{ name: '', score: '' }]).map((g) => `
+            <div class="iw-guest-row" style="display:flex;gap:4px;margin-top:4px;">
+              <input type="text" class="iw-g-name" value="${escapeHtml(g.name)}" placeholder="게스트 이름" style="flex:1;min-width:0;padding:4px 6px;font-size:11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;" />
+              <select class="iw-g-score" style="width:68px;padding:4px;font-size:11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;">${scoreOpts(g.score)}</select>
             </div>
-            <div class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(locText)}${ratingBadge}</div>
-            <div class="mt-1.5 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] leading-snug">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-amber-600">평점 ${p.rating !== null && p.rating !== undefined ? Number(p.rating).toFixed(1) : '미입력'}</span>
-                ${(() => {
-                  const gs = String(p.guestRatings || '').split(/[,;\n]+/).map(s => s.trim().match(/^(.+?)\s*[:：]?\s*(\d+(?:\.\d+)?)$/)).filter(Boolean);
-                  if (!gs.length) return '';
-                  const avg = (gs.reduce((a, m) => a + Number(m[2]), 0) / gs.length).toFixed(1);
-                  return '<span class="text-blue-700 font-semibold">· 게스트 ' + avg + ' (' + gs.length + '명)</span>';
-                })()}
+          `).join('');
+          const srcLabel = p.source ? escapeHtml(p.source) : '출처 없음';
+          const dupLabel = p.dupSource ? `<div style="font-size:10px;color:#64748b;margin-top:2px;">중복: ${escapeHtml(p.dupSource)}</div>` : '';
+          return `
+            <div class="nm-info" id="iw-card-${p.id}" style="padding:10px 11px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
+                <div style="font-weight:800;font-size:14px;color:#0f172a;line-height:1.25;">${escapeHtml(p.name)}</div>
+                <button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
               </div>
-              <div class="mt-0.5 ${p.comment ? 'text-slate-700' : 'text-slate-400 italic'}">${p.comment ? escapeHtml(p.comment) : '한 줄 평 없음'}</div>
+              <div style="margin-top:3px;">
+                <span style="display:inline-block;padding:2px 7px;border-radius:9999px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;">${srcLabel}</span>
+                ${dupLabel}
+              </div>
+
+              <!-- 1. 내 평점 칸 -->
+              <div style="margin-top:7px;padding:6px 8px;border-radius:9px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span style="font-size:11px;font-weight:700;color:#92400e;">내 평점</span>
+                <select id="iw-my-rating" style="padding:3px 6px;font-size:11px;font-weight:700;border:1px solid #fcd34d;border-radius:7px;background:#fff;color:#0f172a;">${scoreOpts(p.rating !== null && p.rating !== undefined ? p.rating : '')}</select>
+              </div>
+
+              <!-- 2. 게스트 평점 칸 (계속 쌓이는 구조) -->
+              <div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:11px;font-weight:700;color:#334155;">게스트 평점${guestEntries.length ? ' (' + guestEntries.length + '명)' : ''}</span>
+                  <button type="button" onclick="window.__iwAddGuestRow()" style="border:none;background:#e0f2fe;color:#0369a1;border-radius:6px;padding:1px 6px;font-size:10px;font-weight:700;cursor:pointer;">+ 추가</button>
+                </div>
+                <div id="iw-guest-rows" style="max-height:92px;overflow-y:auto;">${gRows}</div>
+              </div>
+
+              <!-- 3. 코멘트 칸 -->
+              <div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:#f8fafc;border:1px solid #e2e8f0;">
+                <div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:3px;">코멘트</div>
+                <textarea id="iw-comment" rows="2" placeholder="한 줄 평 / 메모 입력" style="width:100%;box-sizing:border-box;padding:4px 6px;font-size:11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;resize:none;">${escapeHtml(p.comment || '')}</textarea>
+              </div>
+
+              <!-- 저장 버튼 -->
+              <button type="button" onclick="window.__iwSavePlace(${p.id})" style="margin-top:7px;width:100%;padding:7px;border:none;border-radius:9px;background:#059669;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">저장</button>
+
+              <!-- 지도 열기 버튼 -->
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <a href="${p.mapUrl}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:5px 6px;border-radius:8px;background:#0f766e;color:#fff;font-size:11px;font-weight:700;text-decoration:none;">네이버 지도</a>
+                <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(([p.dong || p.region, p.name].filter(Boolean).join(' ')).trim())}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:5px 6px;border-radius:8px;background:#2563eb;color:#fff;font-size:11px;font-weight:700;text-decoration:none;">구글 지도</a>
+              </div>
             </div>
-            <div class="flex items-center gap-1.5 mt-2">
-              <a href="${p.mapUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:bg-emerald-700">네이버 지도</a>
-              <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(([p.dong || p.region, p.name].filter(Boolean).join(' ')).trim())}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700">구글 지도</a>
-            </div>
-          </div>
-        `,
+          `;
+        })(),
       });
+      // 정보창이 항상 1순위로 온전히 보이도록 겹치는 왼쪽 목록을 자동으로 접기!
+      if (typeof mListOpen !== 'undefined' && mListOpen && window.innerWidth <= 900 && typeof setMobileListOpen === 'function') {
+        setMobileListOpen(false);
+      }
       activeInfoWindow.open(naverMap, marker);
     }
+
+    window.__iwAddGuestRow = function() {
+      const wrap = document.getElementById('iw-guest-rows');
+      if (!wrap) return;
+      let opts = '<option value="">미입력</option>';
+      for (let v = 10; v >= 0.5; v -= 0.5) {
+        opts += `<option value="${v.toFixed(1)}">${v.toFixed(1)}</option>`;
+      }
+      const div = document.createElement('div');
+      div.className = 'iw-guest-row';
+      div.style.cssText = 'display:flex;gap:4px;margin-top:4px;';
+      div.innerHTML = `<input type="text" class="iw-g-name" placeholder="게스트 이름" style="flex:1;min-width:0;padding:4px 6px;font-size:11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;" /><select class="iw-g-score" style="width:68px;padding:4px;font-size:11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;">${opts}</select>`;
+      wrap.appendChild(div);
+      wrap.scrollTop = wrap.scrollHeight;
+    };
+
+    window.__iwSavePlace = async function(id) {
+      const p = PLACES.find(x => x.id === id);
+      if (!p) return;
+      const rEl = document.getElementById('iw-my-rating');
+      const cEl = document.getElementById('iw-comment');
+      p.rating = (rEl && rEl.value !== '') ? Number(rEl.value) : null;
+      p.comment = cEl ? cEl.value.trim() : '';
+
+      const pairs = [];
+      document.querySelectorAll('#iw-guest-rows .iw-guest-row').forEach(row => {
+        const gn = (row.querySelector('.iw-g-name')?.value || '').trim();
+        const gs = (row.querySelector('.iw-g-score')?.value || '').trim();
+        if (gn && gs) pairs.push(gn + ': ' + Number(gs).toFixed(1));
+      });
+      p.guestRatings = pairs.join(', ');
+
+      // 로컬 캐시 업데이트
+      try {
+        const k = 'matjip_saved_v1';
+        const cache = JSON.parse(localStorage.getItem(k) || '{}');
+        cache[p.id] = { rating: p.rating, guestRatings: p.guestRatings, comment: p.comment, visited: p.visited };
+        localStorage.setItem(k, JSON.stringify(cache));
+      } catch (e) {}
+
+      if (typeof renderList === 'function') renderList();
+      if (typeof showToast === 'function') showToast('저장 중…');
+      const ok = await pushUpdateToSheet(p);
+      if (typeof showToast === 'function') showToast(ok ? '구글 시트에 저장했어요!' : '브라우저에 임시 저장했어요.');
+    };
 
     function renderMarkers() {
       if (!naverMap) return;
@@ -2569,7 +2666,6 @@
           mListLimit = 60;
           applyFilters(true);
           renderOverlay();
-          setMobileListOpen(true);
         });
       });
     }
@@ -2710,7 +2806,6 @@
           mListLimit = 60;
           applyFilters(true);
           renderOverlay();
-          setMobileListOpen(true);
         });
       });
 
@@ -2854,7 +2949,7 @@
       scroller.querySelectorAll('.m-slim-pill').forEach(pill => {
         pill.addEventListener('click', () => {
           const id = Number(pill.dataset.id);
-          if (typeof selectPlace === 'function') selectPlace(id, true);
+          if (typeof selectPlace === 'function') { selectPlace(id, true); if (window.innerWidth <= 900 && typeof setMobileListOpen === 'function') setMobileListOpen(false); }
           scroller.querySelectorAll('.m-slim-pill').forEach(el => el.classList.toggle('active', Number(el.dataset.id) === id));
         });
       });
