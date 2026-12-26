@@ -439,6 +439,7 @@
       overflow-x: auto;
       overflow-y: hidden;
       scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
     }
@@ -447,6 +448,7 @@
       flex: 0 0 100%;
       width: 100%;
       scroll-snap-align: start;
+      scroll-snap-stop: always;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -973,9 +975,6 @@
           <button id="btn-visit-cycle" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <span id="visit-cycle-label">방문·미</span>
           </button>
-          <button id="btn-color-mode" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
-            <i data-lucide="palette" class="w-3.5 h-3.5"></i> <span id="color-mode-label">색상</span>
-          </button>
           <button id="btn-reload-sheet" class="hidden shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 새로고침
           </button>
@@ -1226,6 +1225,9 @@
       if (!window.__mapClickCloseBound) {
         window.__mapClickCloseBound = true;
         naver.maps.Event.addListener(naverMap, 'click', () => {
+          if (typeof mListOpen !== 'undefined' && mListOpen && typeof setMobileListOpen === 'function') {
+            setMobileListOpen(false);
+          }
           if (activeInfoWindow || state.selectedId !== null) {
             if (activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
             state.selectedId = null;
@@ -1679,12 +1681,7 @@
       }
       const ratingBadge = (p.rating !== null && p.rating !== undefined) ? ` · ★ ${Number(p.rating).toFixed(1)}` : '';
       const locText = [p.cat, p.region, p.dong].filter(Boolean).join(' ');
-      activeInfoWindow = new naver.maps.InfoWindow({
-        borderWidth: 0,
-        backgroundColor: 'transparent',
-        disableAnchor: true,
-        zIndex: 600,
-        content: (() => {
+      const iwHtml = (() => {
           const scoreOpts = (sel) => {
             let s = '<option value="">미입력</option>';
             for (let v = 10; v >= 0.5; v -= 0.5) {
@@ -1715,10 +1712,11 @@
                 <div style="font-weight:800;font-size:14px;color:#0f172a;line-height:1.25;">${escapeHtml(p.name)}</div>
                 <button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}state.selectedId=null;renderMarkers();" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
               </div>
-              <div style="margin-top:3px;">
+              <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                 <span style="display:inline-block;padding:2px 7px;border-radius:9999px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;">${srcLabel}</span>
-                ${dupLabel}
+                <button type="button" id="iw-visit-btn" data-visited="${p.visited ? '1' : '0'}" onclick="window.__iwToggleVisit(${p.id})" style="border:1px solid ${p.visited ? '#059669' : '#cbd5e1'};background:${p.visited ? '#ecfdf5' : '#f8fafc'};color:${p.visited ? '#047857' : '#475569'};border-radius:9999px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;">${p.visited ? '방문 완료' : '미방문'}</button>
               </div>
+              ${dupLabel}
 
               <!-- 1. 내 평점 칸 -->
               <div style="margin-top:7px;padding:6px 8px;border-radius:9px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -1751,26 +1749,32 @@
               </div>
             </div>
           `;
-        })(),
-      });
+        })();
       // 정보창이 항상 1순위로 온전히 보이도록 겹치는 왼쪽 목록을 자동으로 접기!
       if (typeof mListOpen !== 'undefined' && mListOpen && window.innerWidth <= 900 && typeof setMobileListOpen === 'function') {
         setMobileListOpen(false);
       }
-      activeInfoWindow.open(naverMap, marker);
-      // 정보창이 상단 바·버튼 줄에 가리지 않도록 지도를 아래로 부드럽게 보정
-      requestAnimationFrame(() => {
-        if (!naverMap || !activeInfoWindow) return;
-        const proj = naverMap.getProjection();
-        const iwEl = document.getElementById('iw-card-' + p.id);
-        if (iwEl) {
-          const rect = iwEl.getBoundingClientRect();
-          const safeTop = window.innerWidth <= 900 ? 112 : 108;
-          if (rect.top < safeTop) {
-            naverMap.panBy(new naver.maps.Point(0, rect.top - safeTop - 10));
-          }
+      // 지도 이동·줌 없이 화면 정중앙에 고정 팝업으로 표시
+      const oldOv = document.getElementById('iw-center-overlay');
+      if (oldOv) oldOv.remove();
+      const ov = document.createElement('div');
+      ov.id = 'iw-center-overlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:650;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.18);padding:16px;';
+      ov.innerHTML = iwHtml;
+      ov.addEventListener('click', (e) => {
+        if (e.target === ov) {
+          if (activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+          state.selectedId = null;
+          renderMarkers();
         }
       });
+      document.body.appendChild(ov);
+      activeInfoWindow = {
+        close() {
+          const el = document.getElementById('iw-center-overlay');
+          if (el) el.remove();
+        }
+      };
     }
 
     window.__iwAddGuestRow = function() {
@@ -1788,6 +1792,17 @@
       wrap.scrollTop = wrap.scrollHeight;
     };
 
+    window.__iwToggleVisit = function(id) {
+      const btn = document.getElementById('iw-visit-btn');
+      if (!btn) return;
+      const next = btn.dataset.visited !== '1';
+      btn.dataset.visited = next ? '1' : '0';
+      btn.textContent = next ? '방문 완료' : '미방문';
+      btn.style.borderColor = next ? '#059669' : '#cbd5e1';
+      btn.style.background = next ? '#ecfdf5' : '#f8fafc';
+      btn.style.color = next ? '#047857' : '#475569';
+    };
+
     window.__iwSavePlace = async function(id) {
       const p = PLACES.find(x => x.id === id);
       if (!p) return;
@@ -1803,6 +1818,8 @@
         if (gn && gs) pairs.push(gn + ': ' + Number(gs).toFixed(1));
       });
       p.guestRatings = pairs.join(', ');
+      const vBtn = document.getElementById('iw-visit-btn');
+      if (vBtn) p.visited = vBtn.dataset.visited === '1';
 
       // 로컬 캐시 업데이트
       try {
@@ -1812,7 +1829,8 @@
         localStorage.setItem(k, JSON.stringify(cache));
       } catch (e) {}
 
-      if (typeof renderList === 'function') renderList();
+      if (typeof applyFilters === 'function') applyFilters(false);
+      else if (typeof renderList === 'function') renderList();
       if (typeof showToast === 'function') showToast('저장 중…');
       const ok = await pushUpdateToSheet(p);
       if (typeof showToast === 'function') showToast(ok ? '구글 시트에 저장했어요!' : '브라우저에 임시 저장했어요.');
@@ -2284,10 +2302,7 @@
 
       renderList();
       renderMarkers();
-      if (panToMap && naverMap) {
-        naverMap.setCenter(new naver.maps.LatLng(p.lat, p.lng));
-        naverMap.setZoom(15, true); // 네이버 지도는 동 단위(15)도 선명한 한글 도로·지명 표시
-      }
+      // 지도 줌·위치는 그대로 유지하고 정보창만 화면 정중앙에 표시
     }
 
     function clearSelection() {
@@ -2587,13 +2602,17 @@
       });
     }
 
-    document.getElementById('btn-color-mode').addEventListener('click', () => {
-      state.colorMode = state.colorMode === 'food' ? 'visit' : 'food';
-      document.getElementById('color-mode-label').textContent = state.colorMode === 'food' ? '색상' : '방문색';
-      renderList();
-      renderMarkers();
-      renderLegend();
-    });
+    const _btnColorMode = document.getElementById('btn-color-mode');
+    if (_btnColorMode) {
+      _btnColorMode.addEventListener('click', () => {
+        state.colorMode = state.colorMode === 'food' ? 'visit' : 'food';
+        const _cl = document.getElementById('color-mode-label');
+        if (_cl) _cl.textContent = state.colorMode === 'food' ? '색상' : '방문색';
+        renderList();
+        renderMarkers();
+        renderLegend();
+      });
+    }
 
     elReloadBtn.addEventListener('click', loadFromSheet);
     window.addEventListener('resize', () => syncPanels());
@@ -3045,6 +3064,27 @@
         });
         const sc = document.getElementById('m-chip-scroll');
         if (sc) {
+          let touchStartX = null;
+          let touchStartY = null;
+          sc.addEventListener('touchstart', (e) => {
+            if (!e.touches || !e.touches[0]) return;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+          }, { passive: true });
+          sc.addEventListener('touchend', (e) => {
+            if (touchStartX === null || !e.changedTouches || !e.changedTouches[0]) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            touchStartX = null;
+            touchStartY = null;
+            if (Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(dy)) {
+              const dir = dx < 0 ? 1 : -1;
+              mColPageIdx = Math.max(0, Math.min(mLastTotalPages - 1, mColPageIdx + dir));
+              sc.scrollTo({ left: mColPageIdx * (sc.clientWidth || 1), behavior: 'smooth' });
+              const info = document.getElementById('m-col-info');
+              if (info) info.textContent = (mColPageIdx + 1) + ' / ' + mLastTotalPages;
+            }
+          }, { passive: true });
           let t = null;
           sc.addEventListener('scroll', () => {
             clearTimeout(t);
