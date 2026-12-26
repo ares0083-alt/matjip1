@@ -1215,9 +1215,10 @@
       if (!window.__mapClickCloseBound) {
         window.__mapClickCloseBound = true;
         naver.maps.Event.addListener(naverMap, 'click', () => {
-          if (activeInfoWindow) {
-            activeInfoWindow.close();
-            activeInfoWindow = null;
+          if (activeInfoWindow || state.selectedId !== null) {
+            if (activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+            state.selectedId = null;
+            renderMarkers();
           }
         });
       }
@@ -1693,7 +1694,7 @@
             <div class="nm-info" id="iw-card-${p.id}" style="padding:10px 11px;">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
                 <div style="font-weight:800;font-size:14px;color:#0f172a;line-height:1.25;">${escapeHtml(p.name)}</div>
-                <button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
+                <button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}state.selectedId=null;renderMarkers();" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
               </div>
               <div style="margin-top:3px;">
                 <span style="display:inline-block;padding:2px 7px;border-radius:9999px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;">${srcLabel}</span>
@@ -1801,7 +1802,7 @@
     function renderMarkers() {
       if (!naverMap) return;
 
-      if (state.selectedId !== null || navHistory.length > 0) {
+      if (state.selectedId !== null) {
         clearClusterMarkers();
         const sel = PLACES.find(x => x.id === state.selectedId);
         const nextDotIds = new Set();
