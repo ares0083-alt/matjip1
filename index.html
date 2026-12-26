@@ -1633,7 +1633,7 @@
 
     function getOrShowDot(p, nextDotIds) {
       const isSel = p.id === state.selectedId;
-      const isSubHighlighted = Boolean(state.foodSm || state.region || state.season);
+      const isSubHighlighted = Boolean(state.foodSm || state.region || state.season || (typeof mExpandedSm !== 'undefined' && mExpandedSm));
       const sz = isSel ? 26 : (isSubHighlighted ? 21 : 13);
       const color = getDotColor(p);
       const styleKey = sz + '|' + color + '|' + (isSel ? 1 : 0) + '|' + (isSubHighlighted ? 1 : 0);
@@ -1847,6 +1847,12 @@
       const zoom = naverMap.getZoom();
       const bounds = naverMap.getBounds();
       let items = state.filtered;
+      if (typeof mExpandedSm !== 'undefined' && mExpandedSm) {
+        items = items.filter(p => {
+          const sm = (p.foodSm && String(p.foodSm).trim()) ? String(p.foodSm).trim() : (p.foodLg || '기타');
+          return sm === mExpandedSm;
+        });
+      }
 
       // Viewport culling with 20% margin
       if (bounds) {
@@ -2422,6 +2428,7 @@
       if (typeof navHistory !== 'undefined') navHistory.length = 0;
       if (typeof closeOverlay === 'function') closeOverlay();
       if (typeof mColPageIdx !== 'undefined') mColPageIdx = 0;
+      if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
       updateRegionOptions();
       if (naverMap) { naverMap.setCenter(new naver.maps.LatLng(37.55, 126.98)); naverMap.setZoom(11); }
       applyFilters(false);
@@ -2954,6 +2961,10 @@
         if (mb) mb.addEventListener('click', () => {
           mListModeIdx = (mListModeIdx + 1) % M_LIST_MODES.length;
           mColPageIdx = 0;
+          if (typeof mExpandedSm !== 'undefined' && mExpandedSm) {
+            mExpandedSm = null;
+            if (typeof renderMarkers === 'function') renderMarkers();
+          }
           renderMobileSideList();
         });
         const sc = document.getElementById('m-chip-scroll');
@@ -2998,6 +3009,8 @@
       return state.filtered.filter(p => p.lat && p.lng && b.hasLatLng(new naver.maps.LatLng(p.lat, p.lng)));
     }
 
+    let mExpandedSm = null; // 현재 펼쳐진 소분류 그룹명
+
     function renderMobileSideList() {
       if (!elMSideList) return;
       ensureSplitStructure();
@@ -3020,27 +3033,105 @@
         return;
       }
 
-      let items = vpList.slice();
-      if (mode.key === 'rating') {
-        items.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+      // 1) 소분류 모드: 중복 소분류를 하나로 묶고, 누르면 그 밑으로 상호명들이 쭉 펼쳐짐!
+      if (mode.key === 'foodSm') {
+        const groups = new Map();
+        vpList.forEach(p => {
+          const sm = (p.foodSm && String(p.foodSm).trim()) ? String(p.foodSm).trim() : (p.foodLg || '기타');
+          if (!groups.has(sm)) groups.set(sm, { color: getDotColor(p), items: [] });
+          groups.get(sm).items.push(p);
+        });
+        const sortedGroups = Array.from(groups.entries()).sort((a, b) => b[1].items.length - a[1].items.length || a[0].localeCompare(b[0], 'ko'));
+
+        // 맨 위 '전체' 버튼 + 펼친 상호명까지 고려해 세로 스크롤 없이 한 화면에 표시
+        const rows = [];
+        rows.push(`
+          <button type="button" class="m-slim-pill m-sm-all ${!mExpandedSm ? 'active' : ''}">
+            <span class="truncate flex-1">전체</span>
+            <span class="text-[10px] opacity-75 shrink-0">${total}</span>
+          </button>
+        `);
+        sortedGroups.forEach(([sm, data]) => {
+          const isOpen = mExpandedSm === sm;
+          rows.push(`
+            <button type="button" class="m-slim-pill m-sm-group ${isOpen ? 'active' : ''}" data-sm="${escapeHtml(sm)}">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${data.color}"></span>
+              <span class="truncate flex-1">${escapeHtml(sm)}</span>
+              <span class="text-[10px] opacity-75 shrink-0">${data.items.length}</span>
+            </button>
+          `);
+          if (isOpen) {
+            data.items.forEach(p => {
+              const isSel = p.id === state.selectedId;
+              rows.push(`
+                <button type="button" class="m-slim-pill m-sm-child ${isSel ? 'active' : ''}" data-id="${p.id}" style="padding-left:18px;font-size:11px;background:#f0fdf4;border-color:#bbf7d0;">
+                  <span class="truncate">· ${escapeHtml(p.name)}</span>
+                </button>
+              `);
+            });
+          }
+        });
+
+        const pageSize = getDynamicPageSize();
+        const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+        if (mColPageIdx >= totalPages) mColPageIdx = 0;
+
+        const pagesHtml = [];
+        for (let pg = 0; pg < totalPages; pg++) {
+          const chunk = rows.slice(pg * pageSize, (pg + 1) * pageSize).join('');
+          pagesHtml.push(`<div class="m-col-page">${chunk}</div>`);
+        }
+        scroller.innerHTML = pagesHtml.join('');
+        scroller.scrollLeft = mColPageIdx * (scroller.clientWidth || 1);
+        if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
+
+        const allBtn = scroller.querySelector('.m-sm-all');
+        if (allBtn) {
+          allBtn.addEventListener('click', () => {
+            mExpandedSm = null;
+            state.selectedId = null;
+            if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+            mColPageIdx = 0;
+            renderMobileSideList();
+            if (typeof renderMarkers === 'function') renderMarkers();
+          });
+        }
+        scroller.querySelectorAll('.m-sm-group').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const sm = btn.dataset.sm;
+            mExpandedSm = (mExpandedSm === sm) ? null : sm;
+            state.selectedId = null;
+            if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+            renderMobileSideList();
+            if (typeof renderMarkers === 'function') renderMarkers();
+          });
+        });
+        scroller.querySelectorAll('.m-sm-child').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.id);
+            if (typeof selectPlace === 'function') {
+              if (window.innerWidth <= 900 && typeof setMobileListOpen === 'function') setMobileListOpen(false);
+              requestAnimationFrame(() => selectPlace(id, true));
+            }
+          });
+        });
+        return;
       }
+
+      // 2) 평점 모드: 높은 점수순 정렬 + 페이지 넘김
+      let items = vpList.slice().sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
       const capped = items.slice(0, 300);
-      const totalPages = Math.max(1, Math.ceil(capped.length / getDynamicPageSize()));
+      const pageSize = getDynamicPageSize();
+      const totalPages = Math.max(1, Math.ceil(capped.length / pageSize));
       if (mColPageIdx >= totalPages) mColPageIdx = 0;
 
       const pagesHtml = [];
       for (let pg = 0; pg < totalPages; pg++) {
-        const chunk = capped.slice(pg * getDynamicPageSize(), (pg + 1) * getDynamicPageSize());
+        const chunk = capped.slice(pg * pageSize, (pg + 1) * pageSize);
         const rows = chunk.map(p => {
           const isSel = p.id === state.selectedId;
-          let text = '';
-          if (mode.key === 'foodSm') {
-            const sm = (p.foodSm && String(p.foodSm).trim()) ? String(p.foodSm).trim() : (p.foodLg || '-');
-            text = escapeHtml(sm);
-          } else if (mode.key === 'rating') {
-            const r = (p.rating !== null && p.rating !== undefined) ? Number(p.rating).toFixed(1) : '미입력';
-            text = `<span class="${p.rating !== null && p.rating !== undefined ? 'text-amber-600' : 'text-slate-400'}">${r}</span>`;
-          }
+          const r = (p.rating !== null && p.rating !== undefined) ? Number(p.rating).toFixed(1) : '미입력';
+          const text = `<span class="${p.rating !== null && p.rating !== undefined ? 'text-amber-600' : 'text-slate-400'}">${r}</span>`;
           return `<button type="button" class="m-slim-pill ${isSel ? 'active' : ''}" data-id="${p.id}" title="${escapeHtml(p.name)}"><span class="w-2 h-2 rounded-full shrink-0" style="background:${getDotColor(p)}"></span><span class="truncate">${text}</span></button>`;
         }).join('');
         pagesHtml.push(`<div class="m-col-page">${rows}</div>`);
@@ -3053,8 +3144,10 @@
       scroller.querySelectorAll('.m-slim-pill').forEach(pill => {
         pill.addEventListener('click', () => {
           const id = Number(pill.dataset.id);
-          if (typeof selectPlace === 'function') { if (window.innerWidth <= 900 && typeof setMobileListOpen === 'function') setMobileListOpen(false); requestAnimationFrame(() => selectPlace(id, true)); }
-          scroller.querySelectorAll('.m-slim-pill').forEach(el => el.classList.toggle('active', Number(el.dataset.id) === id));
+          if (typeof selectPlace === 'function') {
+            if (window.innerWidth <= 900 && typeof setMobileListOpen === 'function') setMobileListOpen(false);
+            requestAnimationFrame(() => selectPlace(id, true));
+          }
         });
       });
     }
