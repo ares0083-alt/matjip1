@@ -970,6 +970,9 @@
           <button id="btn-bounds-filter" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <i data-lucide="scan-search" class="w-3.5 h-3.5"></i> 현 지도
           </button>
+          <button id="btn-visit-cycle" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
+            <span id="visit-cycle-label">방문·미</span>
+          </button>
           <button id="btn-color-mode" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <i data-lucide="palette" class="w-3.5 h-3.5"></i> <span id="color-mode-label">색상</span>
           </button>
@@ -1633,7 +1636,7 @@
 
     function getOrShowDot(p, nextDotIds) {
       const isSel = p.id === state.selectedId;
-      const isSubHighlighted = Boolean(state.foodSm || state.region || state.season || (typeof mExpandedSm !== 'undefined' && mExpandedSm));
+      const isSubHighlighted = Boolean(state.foodSm || state.region || state.season || (typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating));
       const sz = isSel ? 26 : (isSubHighlighted ? 21 : 13);
       const color = getDotColor(p);
       const styleKey = sz + '|' + color + '|' + (isSel ? 1 : 0) + '|' + (isSubHighlighted ? 1 : 0);
@@ -1852,6 +1855,9 @@
           const sm = (p.foodSm && String(p.foodSm).trim()) ? String(p.foodSm).trim() : (p.foodLg || '기타');
           return sm === mExpandedSm;
         });
+      }
+      if (typeof mExpandedRating !== 'undefined' && mExpandedRating) {
+        items = items.filter(p => getRatingBucket(p) === mExpandedRating);
       }
 
       // Viewport culling with 20% margin
@@ -2429,6 +2435,8 @@
       if (typeof closeOverlay === 'function') closeOverlay();
       if (typeof mColPageIdx !== 'undefined') mColPageIdx = 0;
       if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+      if (typeof mExpandedRating !== 'undefined') mExpandedRating = null;
+      if (typeof syncVisitButtons === 'function') syncVisitButtons();
       updateRegionOptions();
       if (naverMap) { naverMap.setCenter(new naver.maps.LatLng(37.55, 126.98)); naverMap.setZoom(11); }
       applyFilters(false);
@@ -2538,6 +2546,46 @@
       applyFilters(false);
       showToast(state.boundsOnly ? '현재 지도 화면 안의 맛집만 표시합니다.' : '지도 범위 제한을 해제했습니다.');
     });
+
+    function syncVisitButtons() {
+      const btn = document.getElementById('btn-visit-cycle');
+      const lbl = document.getElementById('visit-cycle-label');
+      if (!btn || !lbl) return;
+      btn.classList.remove('bg-emerald-600', 'border-emerald-600', 'bg-blue-600', 'border-blue-600', 'text-white');
+      if (state.visitFilter === 'visited') {
+        lbl.textContent = '방문';
+        btn.classList.add('bg-emerald-600', 'border-emerald-600', 'text-white');
+      } else if (state.visitFilter === 'unvisited') {
+        lbl.textContent = '미방문';
+        btn.classList.add('bg-blue-600', 'border-blue-600', 'text-white');
+      } else {
+        lbl.textContent = '방문·미';
+      }
+    }
+    const btnVisitCycle = document.getElementById('btn-visit-cycle');
+    if (btnVisitCycle) {
+      btnVisitCycle.addEventListener('click', () => {
+        const next = state.visitFilter === '' ? 'visited' : (state.visitFilter === 'visited' ? 'unvisited' : '');
+        state.visitFilter = next;
+        if (elFVisit) elFVisit.value = next;
+        if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+        if (typeof mExpandedRating !== 'undefined') mExpandedRating = null;
+        state.selectedId = null;
+        if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+        syncVisitButtons();
+        if (next === 'visited') {
+          mListModeIdx = 1; // 방문 선택 시 평점 모드로 자동 전환
+          mColPageIdx = 0;
+          if (typeof setMobileListOpen === 'function') setMobileListOpen(true);
+        }
+        applyFilters(false);
+        showToast(
+          next === 'visited' ? '방문한 곳만 표시하고 평점 목록을 열었습니다.'
+          : next === 'unvisited' ? '미방문 곳만 표시합니다.'
+          : '방문·미방문 전체를 표시합니다.'
+        );
+      });
+    }
 
     document.getElementById('btn-color-mode').addEventListener('click', () => {
       state.colorMode = state.colorMode === 'food' ? 'visit' : 'food';
@@ -2738,6 +2786,7 @@
         chip.addEventListener('click', () => {
           const val = chip.dataset.val;
           if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+          if (typeof mExpandedRating !== 'undefined') mExpandedRating = null;
           state.selectedId = null;
           if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
           if (mOverlay.type === 'region') {
@@ -2876,6 +2925,7 @@
           const val = chip.dataset.val;
           // 대분류 칩 전환 시 사이드바 임시 소분류 필터·열린 팝업 정리
           if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+          if (typeof mExpandedRating !== 'undefined') mExpandedRating = null;
           state.selectedId = null;
           if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
           if (k === 'region') {
@@ -2986,8 +3036,9 @@
         if (mb) mb.addEventListener('click', () => {
           mListModeIdx = (mListModeIdx + 1) % M_LIST_MODES.length;
           mColPageIdx = 0;
-          if (typeof mExpandedSm !== 'undefined' && mExpandedSm) {
+          if ((typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating)) {
             mExpandedSm = null;
+            mExpandedRating = null;
             if (typeof renderMarkers === 'function') renderMarkers();
           }
           renderMobileSideList();
@@ -3036,6 +3087,11 @@
     }
 
     let mExpandedSm = null; // 현재 펼쳐진 소분류 그룹명
+    let mExpandedRating = null; // 현재 펼쳐진 평점 그룹 ('10', '9', ..., 'unrated')
+    function getRatingBucket(p) {
+      if (p.rating === null || p.rating === undefined || isNaN(Number(p.rating))) return 'unrated';
+      return String(Math.max(0, Math.min(10, Math.floor(Number(p.rating)))));
+    }
 
     function renderMobileSideList() {
       if (!elMSideList) return;
@@ -3145,33 +3201,91 @@
         return;
       }
 
-      // 2) 평점 모드: 높은 점수순 정렬 + 페이지 넘김
-      let items = vpList.slice().sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
-      const capped = items.slice(0, 300);
+      // 2) 평점 모드: 맨 위 '전체' + 점수대별(10점, 9점, 8점... ~ 미입력) 묶고 누르면 상호명 펼침 + 지도 필터
+      const rGroups = new Map();
+      vpList.forEach(p => {
+        const bk = getRatingBucket(p);
+        if (!rGroups.has(bk)) rGroups.set(bk, []);
+        rGroups.get(bk).push(p);
+      });
+      const rKeys = Array.from(rGroups.keys()).sort((a, b) => {
+        if (a === 'unrated') return 1;
+        if (b === 'unrated') return -1;
+        return Number(b) - Number(a);
+      });
+
+      const rRows = [];
+      rRows.push(`
+        <button type="button" class="m-slim-pill m-rt-all ${!mExpandedRating ? 'active' : ''}">
+          <span class="truncate flex-1">전체</span>
+          <span class="text-[10px] opacity-75 shrink-0">${total}</span>
+        </button>
+      `);
+      rKeys.forEach(bk => {
+        const list = rGroups.get(bk).slice().sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name, 'ko'));
+        const isOpen = mExpandedRating === bk;
+        const label = bk === 'unrated' ? '미입력' : (bk + '점');
+        const dotColor = bk === 'unrated' ? '#94a3b8' : (Number(bk) >= 9 ? '#d97706' : Number(bk) >= 7 ? '#059669' : '#64748b');
+        rRows.push(`
+          <button type="button" class="m-slim-pill m-rt-group ${isOpen ? 'active' : ''}" data-bk="${bk}">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor}"></span>
+            <span class="truncate flex-1">${label}</span>
+            <span class="text-[10px] opacity-75 shrink-0">${list.length}</span>
+          </button>
+        `);
+        if (isOpen) {
+          list.forEach(p => {
+            const isSel = p.id === state.selectedId;
+            const sc = (p.rating !== null && p.rating !== undefined) ? Number(p.rating).toFixed(1) : '';
+            rRows.push(`
+              <button type="button" class="m-slim-pill m-rt-child ${isSel ? 'active' : ''}" data-id="${p.id}" style="padding-left:16px;font-size:11px;background:#fffbeb;border-color:#fde68a;">
+                <span class="truncate flex-1">· ${escapeHtml(p.name)}</span>
+                ${sc ? `<span class="text-[10px] text-amber-700 shrink-0">${sc}</span>` : ''}
+              </button>
+            `);
+          });
+        }
+      });
+
       const pageSize = getDynamicPageSize();
-      const totalPages = Math.max(1, Math.ceil(capped.length / pageSize));
+      const totalPages = Math.max(1, Math.ceil(rRows.length / pageSize));
       if (mColPageIdx >= totalPages) mColPageIdx = 0;
 
       const pagesHtml = [];
       for (let pg = 0; pg < totalPages; pg++) {
-        const chunk = capped.slice(pg * pageSize, (pg + 1) * pageSize);
-        const rows = chunk.map(p => {
-          const isSel = p.id === state.selectedId;
-          const r = (p.rating !== null && p.rating !== undefined) ? Number(p.rating).toFixed(1) : '미입력';
-          const text = `<span class="${p.rating !== null && p.rating !== undefined ? 'text-amber-600' : 'text-slate-400'}">${r}</span>`;
-          return `<button type="button" class="m-slim-pill ${isSel ? 'active' : ''}" data-id="${p.id}" title="${escapeHtml(p.name)}"><span class="w-2 h-2 rounded-full shrink-0" style="background:${getDotColor(p)}"></span><span class="truncate">${text}</span></button>`;
-        }).join('');
-        pagesHtml.push(`<div class="m-col-page">${rows}</div>`);
+        const chunk = rRows.slice(pg * pageSize, (pg + 1) * pageSize).join('');
+        pagesHtml.push(`<div class="m-col-page">${chunk}</div>`);
       }
 
       scroller.innerHTML = pagesHtml.join('');
       scroller.scrollLeft = mColPageIdx * (scroller.clientWidth || 1);
       mLastTotalPages = totalPages;
-        if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
+      if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
 
-      scroller.querySelectorAll('.m-slim-pill').forEach(pill => {
-        pill.addEventListener('click', () => {
-          const id = Number(pill.dataset.id);
+      const rtAllBtn = scroller.querySelector('.m-rt-all');
+      if (rtAllBtn) {
+        rtAllBtn.addEventListener('click', () => {
+          mExpandedRating = null;
+          state.selectedId = null;
+          if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+          mColPageIdx = 0;
+          renderMobileSideList();
+          if (typeof renderMarkers === 'function') renderMarkers();
+        });
+      }
+      scroller.querySelectorAll('.m-rt-group').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bk = btn.dataset.bk;
+          mExpandedRating = (mExpandedRating === bk) ? null : bk;
+          state.selectedId = null;
+          if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+          renderMobileSideList();
+          if (typeof renderMarkers === 'function') renderMarkers();
+        });
+      });
+      scroller.querySelectorAll('.m-rt-child').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
           if (typeof selectPlace === 'function') {
             if (window.innerWidth <= 900 && typeof setMobileListOpen === 'function') setMobileListOpen(false);
             requestAnimationFrame(() => selectPlace(id, true));
