@@ -2737,6 +2737,9 @@
       elMOverlayScroll.querySelectorAll('.m-row-chip').forEach(chip => {
         chip.addEventListener('click', () => {
           const val = chip.dataset.val;
+          if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+          state.selectedId = null;
+          if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
           if (mOverlay.type === 'region') {
             state.cat = mOverlay.parent;
             state.region = val;
@@ -2830,19 +2833,18 @@
         });
         return list;
       }
-      // 4) 여행 (서울·인천·경기·나머지 도 → 누르면 계절 오버레이!)
-      const travelProvs = new Set(['서울', '인천', '경기']);
-      PLACES.forEach(p => {
-        if ((p.cat === '여행' || p.foodLg === '여행') && p.region) travelProvs.add(p.region);
-      });
-      const fixedOrder = ['서울', '인천', '경기'];
-      const others = Array.from(travelProvs).filter(x => !fixedOrder.includes(x)).sort((a, b) => a.localeCompare(b, 'ko'));
+      // 4) 여행 (실제 데이터: foodLg === '여행' + cat: 서울/경기/지방/해외 → 누르면 계절 오버레이!)
+      const travelCats = ['서울', '경기', '지방', '해외'];
+      const travelAllCnt = PLACES.filter(p => p.foodLg === '여행').length;
       const list = [
-        { label: '전체(맛집+여행)', val: '__all__', active: state.cat !== '여행' && state.food !== '여행', color: '' },
-        { label: '여행만 전체', val: '__only__', active: (state.cat === '여행' || state.food === '여행') && !state.region, color: '#059669' }
+        { label: '전체(맛집+여행)', val: '__all__', active: state.food !== '여행', color: '' },
+        { label: '여행만 전체 (' + travelAllCnt + ')', val: '__only__', active: state.food === '여행' && !state.cat, color: '#059669' }
       ];
-      fixedOrder.concat(others).forEach(r => {
-        list.push({ label: r, val: r, active: (state.cat === '여행' || state.food === '여행') && state.region === r, color: '#059669' });
+      travelCats.forEach(c => {
+        const cnt = PLACES.filter(p => p.foodLg === '여행' && p.cat === c).length;
+        if (cnt > 0) {
+          list.push({ label: c + ' (' + cnt + ')', val: c, active: state.food === '여행' && state.cat === c, color: '#059669' });
+        }
       });
       return list;
     }
@@ -2872,16 +2874,21 @@
         chip.addEventListener('click', () => {
           const k = chip.dataset.key;
           const val = chip.dataset.val;
+          // 대분류 칩 전환 시 사이드바 임시 소분류 필터·열린 팝업 정리
+          if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+          state.selectedId = null;
+          if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
           if (k === 'region') {
             state.cat = val;
             state.region = '';
+            state.season = '';
             const sc = document.getElementById('f-cat'); if (sc) sc.value = val;
             if (typeof updateRegionOptions === 'function') updateRegionOptions();
             mOverlayPrev = null; mOverlay = val ? { type: 'region', parent: val, level: 2 } : null;
           } else if (k === 'food') {
             state.food = val;
             state.foodSm = '';
-            if (state.cat === '여행' && val) state.cat = '';
+            state.season = '';
             const sf = document.getElementById('f-food'); if (sf) sf.value = val;
             if (typeof populateFoodSmOptions === 'function') populateFoodSmOptions();
             if (val) {
@@ -2891,26 +2898,43 @@
               mOverlay = null;
             }
           } else if (k === 'source') {
+            // 출처 선택 시 이전 지역/음식/여행/계절 필터를 비워 해당 출처 전체가 지도에 뜨게 함
+            state.cat = ''; state.region = ''; state.food = ''; state.foodSm = ''; state.season = '';
             state.source = val;
+            const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+            const sf = document.getElementById('f-food'); if (sf) sf.value = '';
+            const ssm = document.getElementById('f-food-sm'); if (ssm) ssm.value = '';
             const ss = document.getElementById('f-source'); if (ss) ss.value = val;
+            const ssn = document.getElementById('f-season'); if (ssn) ssn.value = '';
+            if (typeof updateRegionOptions === 'function') updateRegionOptions();
+            if (typeof populateFoodSmOptions === 'function') populateFoodSmOptions();
             closeOverlay();
           } else if (k === 'travel') {
             state.season = '';
+            state.foodSm = '';
+            state.source = '';
+            state.region = '';
+            const ss = document.getElementById('f-source'); if (ss) ss.value = '';
+            const ssm = document.getElementById('f-food-sm'); if (ssm) ssm.value = '';
+            const ssn = document.getElementById('f-season'); if (ssn) ssn.value = '';
             if (val === '__all__') {
-              if (state.cat === '여행') state.cat = '';
+              state.cat = '';
               if (state.food === '여행') state.food = '';
-              state.region = '';
+              const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+              const sf = document.getElementById('f-food'); if (sf) sf.value = '';
               closeOverlay();
             } else if (val === '__only__') {
-              state.cat = '여행';
-              state.food = '';
-              state.region = '';
+              state.cat = '';
+              state.food = '여행';
+              const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+              const sf = document.getElementById('f-food'); if (sf) sf.value = '여행';
               mOverlayPrev = null; mOverlay = { type: 'travel', parent: '여행 전체', level: 2 };
             } else {
-              state.cat = '여행';
-              state.food = '';
-              state.region = val;
-              mOverlayPrev = null; mOverlay = { type: 'travel', parent: val, level: 2 };
+              state.cat = val;
+              state.food = '여행';
+              const sc = document.getElementById('f-cat'); if (sc) sc.value = val;
+              const sf = document.getElementById('f-food'); if (sf) sf.value = '여행';
+              mOverlayPrev = null; mOverlay = { type: 'travel', parent: '여행 ' + val, level: 2 };
             }
           }
           mListLimit = 60;
@@ -2928,6 +2952,7 @@
     ];
     let mListModeIdx = 0;
     let mColPageIdx = 0;
+    let mLastTotalPages = 1;
     function getDynamicPageSize() {
       const sc = document.getElementById('m-chip-scroll');
       let availH = sc ? sc.clientHeight : 0;
@@ -2977,9 +3002,10 @@
               const idx = Math.round(sc.scrollLeft / w);
               if (idx !== mColPageIdx) {
                 mColPageIdx = idx;
-                const totalPages = Math.max(1, Math.ceil(Math.min(getViewportFiltered().length, 300) / getDynamicPageSize()));
+                const totalPages = mLastTotalPages;
                 const info = document.getElementById('m-col-info');
-                if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
+                mLastTotalPages = totalPages;
+        if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
               }
             }, 60);
           });
@@ -2995,7 +3021,7 @@
         if (nextBtn) nextBtn.addEventListener('click', () => {
           const s = document.getElementById('m-chip-scroll');
           if (!s) return;
-          const totalPages = Math.max(1, Math.ceil(Math.min(getViewportFiltered().length, 300) / getDynamicPageSize()));
+          const totalPages = mLastTotalPages;
           mColPageIdx = Math.min(totalPages - 1, mColPageIdx + 1);
           s.scrollTo({ left: mColPageIdx * s.clientWidth, behavior: 'smooth' });
         });
@@ -3083,6 +3109,7 @@
         }
         scroller.innerHTML = pagesHtml.join('');
         scroller.scrollLeft = mColPageIdx * (scroller.clientWidth || 1);
+        mLastTotalPages = totalPages;
         if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
 
         const allBtn = scroller.querySelector('.m-sm-all');
@@ -3139,7 +3166,8 @@
 
       scroller.innerHTML = pagesHtml.join('');
       scroller.scrollLeft = mColPageIdx * (scroller.clientWidth || 1);
-      if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
+      mLastTotalPages = totalPages;
+        if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
 
       scroller.querySelectorAll('.m-slim-pill').forEach(pill => {
         pill.addEventListener('click', () => {
@@ -3206,7 +3234,7 @@
           const p = PLACES.find(x => x.id === id);
           if (p) updateGuestSummaryUI(p.guestRatings || '');
           drawer.classList.remove('open');
-          if (!mListOpen && typeof setMobileListOpen === 'function') setMobileListOpen(true);
+          // 사이드바는 수동으로 열고 닫기 (자동 오픈 제거)
         };
       }
     })();
