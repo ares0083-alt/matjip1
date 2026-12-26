@@ -1214,6 +1214,7 @@
           naverMap = new naver.maps.Map('map', {
             center: new naver.maps.LatLng(37.55, 126.98),
             zoom: 11,
+            minZoom: 2,
             zoomControl: true,
             zoomControlOptions: { position: naver.maps.Position.RIGHT_CENTER, style: naver.maps.ZoomControlStyle.SMALL },
             scaleControl: false,
@@ -1550,9 +1551,15 @@
       renderLegend();
 
       if (shouldFit && naverMap && res.length > 0 && !state.boundsOnly) {
-        const nb = new naver.maps.LatLngBounds();
-        res.forEach(p => nb.extend(new naver.maps.LatLng(p.lat, p.lng)));
-        naverMap.fitBounds(nb, { top: 60, right: 60, bottom: 60, left: 60 });
+        if (state.cat === '해외' && !state.region) {
+          // 해외 전체 선택 시 태평양 한가운데로 튕기지 않고, 해외 맛집이 가장 많은 동아시아(일본·대만·홍콩·마카오) 중심으로 이동
+          naverMap.setCenter(new naver.maps.LatLng(33.5, 130.0));
+          naverMap.setZoom(5);
+        } else {
+          const nb = new naver.maps.LatLngBounds();
+          res.forEach(p => nb.extend(new naver.maps.LatLng(p.lat, p.lng)));
+          naverMap.fitBounds(nb, { top: 90, right: 50, bottom: 60, left: 50 });
+        }
       }
     }
 
@@ -1858,7 +1865,7 @@
       const nextDotIds = new Set();
 
       if ((zoom <= 13 && items.length > 80) || items.length > 260) {
-        const cellSize = zoom <= 6 ? 2.8 : zoom <= 8 ? 0.65 : zoom <= 10 ? 0.18 : zoom <= 12 ? 0.045 : zoom <= 13 ? 0.018 : 0.008;
+        const cellSize = zoom <= 3 ? 14 : zoom <= 4 ? 7.5 : zoom <= 5 ? 4.2 : zoom <= 6 ? 2.8 : zoom <= 8 ? 0.65 : zoom <= 10 ? 0.18 : zoom <= 12 ? 0.045 : zoom <= 13 ? 0.018 : 0.008;
         const buckets = new Map();
         for (let i = 0; i < items.length; i++) {
           const p = items[i];
@@ -2909,10 +2916,8 @@
     }
 
     const M_LIST_MODES = [
-      { key: 'name',   label: '상호명' },
-      { key: 'rating', label: '평점' },
-      { key: 'source', label: '출처' },
-      { key: 'region', label: '지역' }
+      { key: 'foodSm', label: '소분류' },
+      { key: 'rating', label: '평점' }
     ];
     let mListModeIdx = 0;
     let mColPageIdx = 0;
@@ -2937,7 +2942,7 @@
       if (!elMSideList) return;
       if (!document.getElementById('m-list-mode-btn')) {
         elMSideList.innerHTML = `
-          <button type="button" id="m-list-mode-btn" title="눌러서 표시 항목 변경">상호명 ↻</button>
+          <button type="button" id="m-list-mode-btn" title="눌러서 표시 항목 변경">소분류 ↻</button>
           <div id="m-chip-scroll"></div>
           <div id="m-col-pager">
             <button type="button" class="m-col-pg-btn" id="m-col-prev">‹</button>
@@ -3029,17 +3034,12 @@
         const rows = chunk.map(p => {
           const isSel = p.id === state.selectedId;
           let text = '';
-          if (mode.key === 'name') {
-            text = escapeHtml(p.name);
+          if (mode.key === 'foodSm') {
+            const sm = (p.foodSm && String(p.foodSm).trim()) ? String(p.foodSm).trim() : (p.foodLg || '-');
+            text = escapeHtml(sm);
           } else if (mode.key === 'rating') {
             const r = (p.rating !== null && p.rating !== undefined) ? Number(p.rating).toFixed(1) : '미입력';
             text = `<span class="${p.rating !== null && p.rating !== undefined ? 'text-amber-600' : 'text-slate-400'}">${r}</span>`;
-          } else if (mode.key === 'source') {
-            const src = p.source ? p.source.split(' (')[0].trim() : '-';
-            text = escapeHtml(src);
-          } else if (mode.key === 'region') {
-            const reg = p.dong || p.region || '-';
-            text = escapeHtml(reg);
           }
           return `<button type="button" class="m-slim-pill ${isSel ? 'active' : ''}" data-id="${p.id}" title="${escapeHtml(p.name)}"><span class="w-2 h-2 rounded-full shrink-0" style="background:${getDotColor(p)}"></span><span class="truncate">${text}</span></button>`;
         }).join('');
