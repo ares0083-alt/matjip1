@@ -383,124 +383,115 @@
     }
     #m-list-toggle.open { background: #0f172a; color: #ffffff; border-color: #0f172a; }
 
-    /* 3번: 하나로 묶인 위(좌우 페이지 스와이프 상호명 목록) + 아래(선택한 식당 세부 정보) 분할 카드 */
+    /* 3번: 왼쪽 세로 슬림 목록 컬럼 (상호명 ↻ 평점 · 출처 · 지역 전환) + #detail-card 제거 */
+    #detail-card { display: none !important; }
     #m-side-list {
       display: none;
       position: fixed;
       top: 100px;
       left: 10px;
-      bottom: 12px;
-      width: 340px;
-      max-width: calc(100vw - 84px);
+      bottom: 16px;
+      width: 162px;
+      max-width: 46vw;
       z-index: 445;
       flex-direction: column;
-      background: #ffffff;
+      align-items: stretch;
+      gap: 6px;
+      padding: 8px;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(8px);
       border: 1px solid #cbd5e1;
-      border-radius: 18px;
-      box-shadow: 0 12px 32px rgba(15,23,42,0.16);
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(15,23,42,0.14);
       overflow: hidden;
     }
     #m-side-list.open { display: flex !important; }
-    .m-split-top {
-      display: flex;
-      flex-direction: column;
-      flex: 0 0 auto;
-      max-height: 44%;
-      min-height: 150px;
-      border-bottom: 2px solid #e2e8f0;
-      background: #ffffff;
-    }
-    .m-split-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
-      font-size: 11px;
-      font-weight: 700;
-      color: #475569;
+    #m-list-mode-btn {
       flex-shrink: 0;
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      border: none;
+      white-space: nowrap;
+      cursor: pointer;
     }
-    .m-pager {
+    #m-chip-scroll {
+      flex: 1;
+      min-height: 0;
       display: flex;
+      flex-direction: row;
       overflow-x: auto;
       overflow-y: hidden;
       scroll-snap-type: x mandatory;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
-      flex: 1;
     }
-    .m-pager::-webkit-scrollbar { display: none; }
-    .m-page {
+    #m-chip-scroll::-webkit-scrollbar { display: none; }
+    .m-col-page {
       flex: 0 0 100%;
       width: 100%;
       scroll-snap-align: start;
-      overflow-y: auto;
-      padding: 4px 6px;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      box-sizing: border-box;
+      gap: 4px;
+      overflow: hidden;
     }
-    .m-name-row {
+    #m-col-pager {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 7px 9px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: background 0.12s ease;
-    }
-    .m-name-row:hover { background: #f1f5f9; }
-    .m-name-row.active {
-      background: #ecfdf5;
-      box-shadow: inset 0 0 0 1.5px #059669;
-    }
-    .m-pager-foot {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 5px 8px;
-      border-top: 1px solid #f1f5f9;
-      background: #f8fafc;
-      font-size: 11px;
+      padding-top: 4px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 10px;
       font-weight: 700;
       color: #475569;
-      flex-shrink: 0;
     }
-    .m-pg-btn {
-      padding: 2px 9px;
+    .m-col-pg-btn {
+      padding: 2px 8px;
       border-radius: 9999px;
-      background: #ffffff;
+      background: #f1f5f9;
       border: 1px solid #cbd5e1;
       font-size: 11px;
       font-weight: 700;
-      color: #334155;
+      color: #0f172a;
       cursor: pointer;
     }
-    .m-pg-btn:hover { background: #e2e8f0; }
-    #m-split-bottom {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      background: #ffffff;
-      -webkit-overflow-scrolling: touch;
+    .m-col-pg-btn:hover { background: #e2e8f0; }
+    .m-slim-pill {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      transition: all 0.12s ease;
     }
-    #m-split-bottom #detail-card {
-      position: static !important;
-      transform: none !important;
-      width: 100% !important;
-      max-width: none !important;
-      max-height: none !important;
-      border: none !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-      right: auto !important;
-      left: auto !important;
-      bottom: auto !important;
+    .m-slim-pill:hover { background: #e2e8f0; }
+    .m-slim-pill.active {
+      background: #ecfdf5;
+      border-color: #059669;
+      color: #065f46;
     }
 
     /* 게스트 평점 요약 버튼 + 클릭 시 옆으로 펼쳐지는 스와이프 점수 카드 */
@@ -628,7 +619,7 @@
     }
     #map-action-row > button,
     #map-top-controls > div:nth-child(3) > button {
-      width: 64px !important;
+      width: 68px !important;
       padding: 7px 4px !important;
       flex-direction: column !important;
       justify-content: center !important;
@@ -674,14 +665,12 @@
       #m-side-list {
         top: 96px;
         left: 8px;
-        right: 72px;
-        bottom: 10px;
-        width: auto;
-        max-width: none;
+        bottom: 12px;
+        width: 152px;
       }
       #map-top-controls { top: 56px !important; right: 8px !important; }
       #map-action-row > button,
-      #map-top-controls > div:nth-child(3) > button { width: 60px !important; padding: 6px 4px !important; }
+      #map-top-controls > div:nth-child(3) > button { width: 64px !important; padding: 6px 4px !important; }
       #detail-card:not(.hidden) {
         right: auto !important;
         left: 50% !important;
@@ -1667,6 +1656,18 @@
               <button type="button" class="iw-bookmark-btn" onclick="window.__toggleBookmarkById(${p.id})" style="padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid ${isBookmarked(p) ? '#fcd34d' : '#cbd5e1'};background:${isBookmarked(p) ? '#fef3c7' : '#f8fafc'};color:${isBookmarked(p) ? '#b45309' : '#334155'};">${isBookmarked(p) ? '★ 북마크됨' : '☆ 북마크'}</button>
             </div>
             <div class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(locText)}${ratingBadge}</div>
+            <div class="mt-1.5 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] leading-snug">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-amber-600">평점 ${p.rating !== null && p.rating !== undefined ? Number(p.rating).toFixed(1) : '미입력'}</span>
+                ${(() => {
+                  const gs = String(p.guestRatings || '').split(/[,;\n]+/).map(s => s.trim().match(/^(.+?)\s*[:：]?\s*(\d+(?:\.\d+)?)$/)).filter(Boolean);
+                  if (!gs.length) return '';
+                  const avg = (gs.reduce((a, m) => a + Number(m[2]), 0) / gs.length).toFixed(1);
+                  return '<span class="text-blue-700 font-semibold">· 게스트 ' + avg + ' (' + gs.length + '명)</span>';
+                })()}
+              </div>
+              <div class="mt-0.5 ${p.comment ? 'text-slate-700' : 'text-slate-400 italic'}">${p.comment ? escapeHtml(p.comment) : '한 줄 평 없음'}</div>
+            </div>
             <div class="flex items-center gap-1.5 mt-2">
               <a href="${p.mapUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:bg-emerald-700">네이버 지도</a>
               <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(([p.dong || p.region, p.name].filter(Boolean).join(' ')).trim())}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700">구글 지도</a>
@@ -2471,7 +2472,7 @@
           ? '✕ 닫기'
           : '☰ 목록 <span id="m-list-count">' + state.filtered.length.toLocaleString() + '</span>';
       }
-      if (mListOpen) renderMobileSideList();
+      if (mListOpen) { renderMobileSideList(); requestAnimationFrame(() => renderMobileSideList()); }
     }
 
     function updateCatBadge() {
@@ -2716,70 +2717,82 @@
       if (mOverlay) renderOverlay();
     }
 
-    const M_PAGE_SIZE = 7;
-    let mPageIdx = 0;
+    const M_LIST_MODES = [
+      { key: 'name',   label: '상호명' },
+      { key: 'rating', label: '평점' },
+      { key: 'source', label: '출처' },
+      { key: 'region', label: '지역' }
+    ];
+    let mListModeIdx = 0;
+    let mColPageIdx = 0;
+    function getDynamicPageSize() {
+      const sc = document.getElementById('m-chip-scroll');
+      let availH = sc ? sc.clientHeight : 0;
+      if (!availH || availH < 60) {
+        const panelTop = window.innerWidth <= 900 ? 96 : 100;
+        const panelBot = window.innerWidth <= 900 ? 12 : 16;
+        // 상단 버튼 + 패딩 + 하단 페이저(~86px) 제외
+        availH = Math.max(120, window.innerHeight - panelTop - panelBot - 86);
+      }
+      // 각 줄(.m-slim-pill) 높이 약 34px + gap 4px = 38px
+      return Math.max(4, Math.floor((availH + 4) / 38));
+    }
 
     function ensureSplitStructure() {
-      if (!elMSideList) return null;
-      let top = document.getElementById('m-split-top');
-      let bottom = document.getElementById('m-split-bottom');
-      if (!top || !bottom) {
+      const dc = document.getElementById('detail-card');
+      if (dc && dc.parentElement !== document.body) {
+        document.body.appendChild(dc);
+      }
+      if (!elMSideList) return;
+      if (!document.getElementById('m-list-mode-btn')) {
         elMSideList.innerHTML = `
-          <div id="m-split-top" class="m-split-top">
-            <div class="m-split-head">
-              <span>가게명</span>
-              <span style="display:flex;gap:16px;"><span>대분류</span><span>평점</span></span>
-            </div>
-            <div id="m-pager" class="m-pager"></div>
-            <div class="m-pager-foot">
-              <button type="button" class="m-pg-btn" id="m-pg-prev">‹ 이전</button>
-              <span id="m-pg-info">1 / 1</span>
-              <button type="button" class="m-pg-btn" id="m-pg-next">다음 ›</button>
-            </div>
-          </div>
-          <div id="m-split-bottom">
-            <div id="m-detail-empty" class="p-6 text-center text-xs text-slate-400">위 목록에서 식당을 누르면<br>여기에 세부 정보가 표시돼요.</div>
+          <button type="button" id="m-list-mode-btn" title="눌러서 표시 항목 변경">상호명 ↻</button>
+          <div id="m-chip-scroll"></div>
+          <div id="m-col-pager">
+            <button type="button" class="m-col-pg-btn" id="m-col-prev">‹</button>
+            <span id="m-col-info">1 / 1</span>
+            <button type="button" class="m-col-pg-btn" id="m-col-next">›</button>
           </div>
         `;
-        top = document.getElementById('m-split-top');
-        bottom = document.getElementById('m-split-bottom');
-        const dc = document.getElementById('detail-card');
-        if (dc) bottom.appendChild(dc);
-
-        const pager = document.getElementById('m-pager');
-        if (pager) {
+        const mb = document.getElementById('m-list-mode-btn');
+        if (mb) mb.addEventListener('click', () => {
+          mListModeIdx = (mListModeIdx + 1) % M_LIST_MODES.length;
+          mColPageIdx = 0;
+          renderMobileSideList();
+        });
+        const sc = document.getElementById('m-chip-scroll');
+        if (sc) {
           let t = null;
-          pager.addEventListener('scroll', () => {
+          sc.addEventListener('scroll', () => {
             clearTimeout(t);
             t = setTimeout(() => {
-              const w = pager.clientWidth || 1;
-              const idx = Math.round(pager.scrollLeft / w);
-              if (idx !== mPageIdx) {
-                mPageIdx = idx;
-                const info = document.getElementById('m-pg-info');
-                const totalPages = Math.max(1, Math.ceil(state.filtered.length / M_PAGE_SIZE));
-                if (info) info.textContent = (mPageIdx + 1) + ' / ' + totalPages;
+              const w = sc.clientWidth || 1;
+              const idx = Math.round(sc.scrollLeft / w);
+              if (idx !== mColPageIdx) {
+                mColPageIdx = idx;
+                const totalPages = Math.max(1, Math.ceil(Math.min(state.filtered.length, 300) / getDynamicPageSize()));
+                const info = document.getElementById('m-col-info');
+                if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
               }
             }, 60);
           });
         }
-        const prevBtn = document.getElementById('m-pg-prev');
-        const nextBtn = document.getElementById('m-pg-next');
+        const prevBtn = document.getElementById('m-col-prev');
+        const nextBtn = document.getElementById('m-col-next');
         if (prevBtn) prevBtn.addEventListener('click', () => {
-          const p = document.getElementById('m-pager');
-          if (!p) return;
-          mPageIdx = Math.max(0, mPageIdx - 1);
-          p.scrollTo({ left: mPageIdx * p.clientWidth, behavior: 'smooth' });
+          const s = document.getElementById('m-chip-scroll');
+          if (!s) return;
+          mColPageIdx = Math.max(0, mColPageIdx - 1);
+          s.scrollTo({ left: mColPageIdx * s.clientWidth, behavior: 'smooth' });
         });
         if (nextBtn) nextBtn.addEventListener('click', () => {
-          const p = document.getElementById('m-pager');
-          if (!p) return;
-          const totalPages = Math.max(1, Math.ceil(state.filtered.length / M_PAGE_SIZE));
-          mPageIdx = Math.min(totalPages - 1, mPageIdx + 1);
-          p.scrollTo({ left: mPageIdx * p.clientWidth, behavior: 'smooth' });
+          const s = document.getElementById('m-chip-scroll');
+          if (!s) return;
+          const totalPages = Math.max(1, Math.ceil(Math.min(state.filtered.length, 300) / getDynamicPageSize()));
+          mColPageIdx = Math.min(totalPages - 1, mColPageIdx + 1);
+          s.scrollTo({ left: mColPageIdx * s.clientWidth, behavior: 'smooth' });
         });
       }
-      return { top, bottom };
     }
 
     function renderMobileSideList() {
@@ -2789,58 +2802,60 @@
       if (!mListOpen && elMListToggle) {
         elMListToggle.innerHTML = '☰ 목록 <span id="m-list-count">' + total.toLocaleString() + '</span>';
       }
-      const pager = document.getElementById('m-pager');
-      const info = document.getElementById('m-pg-info');
-      const empty = document.getElementById('m-detail-empty');
-      const dc = document.getElementById('detail-card');
-      if (empty && dc) empty.style.display = dc.classList.contains('hidden') ? 'block' : 'none';
-      if (!pager) return;
+      const mb = document.getElementById('m-list-mode-btn');
+      const scroller = document.getElementById('m-chip-scroll');
+      const info = document.getElementById('m-col-info');
+      if (!scroller) return;
+
+      const mode = M_LIST_MODES[mListModeIdx] || M_LIST_MODES[0];
+      if (mb) mb.textContent = mode.label + ' ↻';
 
       if (total === 0) {
-        pager.innerHTML = '<div class="m-page items-center justify-center text-xs text-slate-400 py-8">조건에 맞는 곳이 없습니다.</div>';
+        scroller.innerHTML = '<div class="m-col-page"><span class="text-[11px] text-slate-400 text-center py-4">결과 없음</span></div>';
         if (info) info.textContent = '0 / 0';
         return;
       }
 
-      // 최대 280곳(40페이지)을 좌우 스와이프 페이지로 구성
-      const capped = state.filtered.slice(0, 280);
-      const totalPages = Math.max(1, Math.ceil(capped.length / M_PAGE_SIZE));
-      if (mPageIdx >= totalPages) mPageIdx = 0;
+      let items = state.filtered.slice();
+      if (mode.key === 'rating') {
+        items.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+      }
+      const capped = items.slice(0, 300);
+      const totalPages = Math.max(1, Math.ceil(capped.length / getDynamicPageSize()));
+      if (mColPageIdx >= totalPages) mColPageIdx = 0;
 
       const pagesHtml = [];
       for (let pg = 0; pg < totalPages; pg++) {
-        const chunk = capped.slice(pg * M_PAGE_SIZE, (pg + 1) * M_PAGE_SIZE);
+        const chunk = capped.slice(pg * getDynamicPageSize(), (pg + 1) * getDynamicPageSize());
         const rows = chunk.map(p => {
           const isSel = p.id === state.selectedId;
-          const rStr = (p.rating !== null && p.rating !== undefined)
-            ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold text-[11px] shrink-0">' + Number(p.rating).toFixed(1) + '</span>'
-            : '<span class="text-slate-300 text-[11px] w-7 text-right shrink-0">-</span>';
-          const catBadge = p.foodLg
-            ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium shrink-0 max-w-[66px] truncate">' + escapeHtml(p.foodLg) + '</span>'
-            : '';
-          return `
-            <div class="m-name-row ${isSel ? 'active' : ''}" data-id="${p.id}">
-              <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                <span class="w-2 h-2 rounded-full shrink-0" style="background:${getDotColor(p)}"></span>
-                <span class="text-[12px] font-bold text-slate-900 truncate">${escapeHtml(p.name)}</span>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">${catBadge}${rStr}</div>
-            </div>
-          `;
+          let text = '';
+          if (mode.key === 'name') {
+            text = escapeHtml(p.name);
+          } else if (mode.key === 'rating') {
+            const r = (p.rating !== null && p.rating !== undefined) ? Number(p.rating).toFixed(1) : '미입력';
+            text = `<span class="${p.rating !== null && p.rating !== undefined ? 'text-amber-600' : 'text-slate-400'}">${r}</span>`;
+          } else if (mode.key === 'source') {
+            const src = p.source ? p.source.split(' (')[0].trim() : '-';
+            text = escapeHtml(src);
+          } else if (mode.key === 'region') {
+            const reg = p.dong || p.region || '-';
+            text = escapeHtml(reg);
+          }
+          return `<button type="button" class="m-slim-pill ${isSel ? 'active' : ''}" data-id="${p.id}" title="${escapeHtml(p.name)}"><span class="w-2 h-2 rounded-full shrink-0" style="background:${getDotColor(p)}"></span><span class="truncate">${text}</span></button>`;
         }).join('');
-        pagesHtml.push(`<div class="m-page">${rows}</div>`);
+        pagesHtml.push(`<div class="m-col-page">${rows}</div>`);
       }
-      pager.innerHTML = pagesHtml.join('');
-      if (info) info.textContent = (mPageIdx + 1) + ' / ' + totalPages;
-      pager.scrollLeft = mPageIdx * (pager.clientWidth || 1);
 
-      pager.querySelectorAll('.m-name-row').forEach(row => {
-        row.addEventListener('click', () => {
-          const id = Number(row.dataset.id);
+      scroller.innerHTML = pagesHtml.join('');
+      scroller.scrollLeft = mColPageIdx * (scroller.clientWidth || 1);
+      if (info) info.textContent = (mColPageIdx + 1) + ' / ' + totalPages;
+
+      scroller.querySelectorAll('.m-slim-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          const id = Number(pill.dataset.id);
           if (typeof selectPlace === 'function') selectPlace(id, true);
-          const e = document.getElementById('m-detail-empty');
-          if (e) e.style.display = 'none';
-          pager.querySelectorAll('.m-name-row').forEach(r => r.classList.toggle('active', Number(r.dataset.id) === id));
+          scroller.querySelectorAll('.m-slim-pill').forEach(el => el.classList.toggle('active', Number(el.dataset.id) === id));
         });
       });
     }
@@ -2899,7 +2914,6 @@
           const p = PLACES.find(x => x.id === id);
           if (p) updateGuestSummaryUI(p.guestRatings || '');
           drawer.classList.remove('open');
-          const _e = document.getElementById('m-detail-empty'); if (_e) _e.style.display = 'none';
           if (!mListOpen && typeof setMobileListOpen === 'function') setMobileListOpen(true);
         };
       }
@@ -2932,7 +2946,7 @@
       render2DSwipeBar();
       renderMobileSideList();
     };
-    window.addEventListener('resize', () => { if (mListOpen) renderMobileSideList(); });
+    let _mResizeT = null; window.addEventListener('resize', () => { clearTimeout(_mResizeT); _mResizeT = setTimeout(() => { if (mListOpen) renderMobileSideList(); }, 100); });
 
     render2DSwipeBar();
     renderMobileSideList();
