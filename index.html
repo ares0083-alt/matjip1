@@ -1789,7 +1789,9 @@
     function getOrShowDot(p, nextDotIds) {
       const isSel = p.id === state.selectedId;
       const isSubHighlighted = Boolean(state.foodSm || state.region || state.season || (typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating));
-      const sz = isSel ? 26 : (isSubHighlighted ? 21 : 13);
+      const z = naverMap ? naverMap.getZoom() : 12;
+      const zoomBoost = z >= 16 ? 11 : (z >= 15 ? 8 : (z >= 14 ? 6 : (z >= 13 ? 3 : 0)));
+      const sz = isSel ? Math.max(26, 22 + zoomBoost) : (isSubHighlighted ? Math.max(21, 16 + zoomBoost) : (13 + zoomBoost));
       const color = getDotColor(p);
       const styleKey = sz + '|' + color + '|' + (isSel ? 1 : 0) + '|' + (isSubHighlighted ? 1 : 0);
       let entry = dotCache.get(p.id);
@@ -2104,7 +2106,9 @@
       items.forEach(p => {
         if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
         const isSel = p.id === state.selectedId;
-        const radius = isSel ? 11 : (isSub ? 9 : 7);
+        const wz = worldMap ? worldMap.getZoom() : 12;
+        const wBoost = wz >= 16 ? 5 : (wz >= 15 ? 4 : (wz >= 14 ? 3 : (wz >= 13 ? 1.5 : 0)));
+        const radius = isSel ? Math.max(11, 9 + wBoost) : (isSub ? (9 + wBoost) : (7 + wBoost));
         const color = getDotColor(p);
         const m = L.circleMarker([p.lat, p.lng], {
           radius: radius,
