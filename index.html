@@ -705,6 +705,9 @@
       transform: translateY(-50%) !important;
       right: 6px !important;
     }
+      .iw-src-strip { display:flex; gap:6px; margin-top:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; white-space:nowrap; padding-bottom:2px; }
+    .iw-src-strip::-webkit-scrollbar { display:none; }
+    .iw-src-pill { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; padding:6px 12px; border-radius:9999px; color:#fff; font-size:11px; font-weight:800; text-decoration:none; }
   </style>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#059669" />
@@ -935,7 +938,7 @@
             <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 구글 지도 열기
           </a>
         </div>
-        <a id="d-source-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden mt-1.5 w-full py-2 px-2 rounded-xl text-white text-[11px] font-bold flex items-center justify-center gap-1 transition"></a>
+        <div id="d-source-link-wrap" class="hidden"></div>
       </div>
     </section>
 
@@ -1093,8 +1096,16 @@
         season: r[14] || '',
         indoor: r[15] || '',
         sourceUrl: String(r[16] || '').trim(),
+        dupSourceUrls: String(r[17] || '').trim(),
       };
     });
+
+    function fitNaverBoundsCapped(nb, margin, maxZ) {
+      if (!naverMap) return;
+      const cap = (typeof maxZ === 'number') ? maxZ : 14;
+      naverMap.fitBounds(nb, margin);
+      if (naverMap.getZoom() > cap) naverMap.setZoom(cap);
+    }
 
     function getSourceLinkInfo(rawUrl) {
       const url = String(rawUrl || '').trim();
@@ -1111,6 +1122,45 @@
         return { label: '블로그 보기', shortLabel: '블로그', bg: '#03c75a', url };
       }
       return { label: '출처 링크 열기', shortLabel: '출처 링크', bg: '#475569', url };
+    }
+
+    function shortSrcName(raw) {
+      const s = String(raw || '').replace(/\([^)]*\)/g, '').trim();
+      if (!s) return '';
+      return s.length > 9 ? s.slice(0, 8) + '…' : s;
+    }
+
+    function getSourceLinkEntries(p) {
+      const entries = [];
+      const seen = new Set();
+      const pushUrl = (rawUrl, rawName) => {
+        const info = getSourceLinkInfo(rawUrl);
+        if (!info || seen.has(info.url)) return;
+        seen.add(info.url);
+        entries.push(Object.assign({}, info, { srcName: shortSrcName(rawName) }));
+      };
+      pushUrl(p && p.sourceUrl, p && p.source);
+      const dupRaw = String((p && p.dupSourceUrls) || '').trim();
+      if (dupRaw) {
+        const dupNames = String((p && p.dupSource) || '').split(',').map(x => x.trim()).filter(Boolean);
+        const dupUrls = dupRaw.split(/[,\n\s]+/).map(x => x.trim()).filter(Boolean);
+        dupUrls.forEach((u, i) => pushUrl(u, dupNames[i] || ''));
+      }
+      return entries;
+    }
+
+    function buildSourceLinksStripHtml(p) {
+      const entries = getSourceLinkEntries(p);
+      if (!entries.length) return '';
+      if (entries.length === 1) {
+        const e = entries[0];
+        return `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px;text-align:center;padding:6px 8px;border-radius:8px;background:${e.bg};color:#fff;font-size:11px;font-weight:800;text-decoration:none;">${escapeHtml(e.label)}</a>`;
+      }
+      const pills = entries.map((e, i) => {
+        const text = e.srcName ? `${e.shortLabel} · ${e.srcName}` : `${e.shortLabel} ${i + 1}`;
+        return `<a class="iw-src-pill" href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer" style="background:${e.bg};">${escapeHtml(text)}</a>`;
+      }).join('');
+      return `<div class="iw-src-strip">${pills}</div>`;
     }
 
     const FOOD_COLORS = {
@@ -1388,6 +1438,7 @@
               season: String(it.season || '').trim(),
               indoor: String(it.indoor || '').trim(),
               sourceUrl: String(it.sourceUrl || '').trim(),
+              dupSourceUrls: String(it.dupSourceUrls || '').trim(),
             };
           });
 
@@ -1662,7 +1713,7 @@
         } else if (naverMap) {
           const nb = new naver.maps.LatLngBounds();
           res.forEach(p => nb.extend(new naver.maps.LatLng(p.lat, p.lng)));
-          naverMap.fitBounds(nb, { top: 90, right: 50, bottom: 60, left: 50 });
+          fitNaverBoundsCapped(nb, { top: 90, right: 50, bottom: 60, left: 50 }, 14);
         }
       }
     }
@@ -1805,10 +1856,7 @@
           `).join('');
           const srcLabel = p.source ? escapeHtml(p.source) : '출처 없음';
           const dupLabel = p.dupSource ? `<div style="font-size:10px;color:#64748b;margin-top:2px;">중복: ${escapeHtml(p.dupSource)}</div>` : '';
-          const srcInfo = getSourceLinkInfo(p.sourceUrl);
-          const srcBtnHtml = srcInfo
-            ? `<a href="${escapeHtml(srcInfo.url)}" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px;text-align:center;padding:6px 8px;border-radius:8px;background:${srcInfo.bg};color:#fff;font-size:11px;font-weight:800;text-decoration:none;">${escapeHtml(srcInfo.label)}</a>`
-            : '';
+          const srcBtnHtml = buildSourceLinksStripHtml(p);
           return `
             <div class="nm-info" id="iw-card-${p.id}" style="padding:10px 11px;">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
@@ -2177,7 +2225,7 @@
             naver.maps.Event.addListener(m, 'click', () => {
               const nb = new naver.maps.LatLngBounds();
               b.items.forEach(x => nb.extend(new naver.maps.LatLng(x.lat, x.lng)));
-              naverMap.fitBounds(nb, { top: 60, right: 60, bottom: 60, left: 60 });
+              fitNaverBoundsCapped(nb, { top: 60, right: 60, bottom: 60, left: 60 }, 14);
             });
             clusterMarkers.push(m);
           }
@@ -2541,18 +2589,15 @@
       }
       document.getElementById('d-map-link').href = p.mapUrl;
       document.getElementById('d-gmap-link').href = getGoogleMapUrl(p);
-      const dSrcLink = document.getElementById('d-source-link');
-      if (dSrcLink) {
-        const dSrcInfo = getSourceLinkInfo(p.sourceUrl);
-        if (dSrcInfo) {
-          dSrcLink.href = dSrcInfo.url;
-          dSrcLink.textContent = dSrcInfo.label;
-          dSrcLink.style.backgroundColor = dSrcInfo.bg;
-          dSrcLink.classList.remove('hidden');
+      const dSrcWrap = document.getElementById('d-source-link-wrap');
+      if (dSrcWrap) {
+        const dSrcHtml = buildSourceLinksStripHtml(p);
+        if (dSrcHtml) {
+          dSrcWrap.innerHTML = dSrcHtml;
+          dSrcWrap.classList.remove('hidden');
         } else {
-          dSrcLink.href = '#';
-          dSrcLink.textContent = '';
-          dSrcLink.classList.add('hidden');
+          dSrcWrap.innerHTML = '';
+          dSrcWrap.classList.add('hidden');
         }
       }
       elDetail.classList.remove('hidden');
@@ -2607,7 +2652,7 @@
           if (naverMap && state.filtered.length > 0 && !state.boundsOnly) {
             const nb = new naver.maps.LatLngBounds();
             state.filtered.forEach(p => nb.extend(new naver.maps.LatLng(p.lat, p.lng)));
-            naverMap.fitBounds(nb, { top: 60, right: 60, bottom: 60, left: 60 });
+            fitNaverBoundsCapped(nb, { top: 60, right: 60, bottom: 60, left: 60 }, 14);
           }
         }
         isRestoringHistory = false;
@@ -2620,7 +2665,7 @@
         if (naverMap && state.filtered.length > 0 && !state.boundsOnly) {
           const nb = new naver.maps.LatLngBounds();
           state.filtered.forEach(p => nb.extend(new naver.maps.LatLng(p.lat, p.lng)));
-          naverMap.fitBounds(nb, { top: 60, right: 60, bottom: 60, left: 60 });
+          fitNaverBoundsCapped(nb, { top: 60, right: 60, bottom: 60, left: 60 }, 14);
         }
         return;
       }
@@ -2632,7 +2677,7 @@
       if (naverMap && state.filtered.length > 0 && !state.boundsOnly) {
         const nb = new naver.maps.LatLngBounds();
         state.filtered.forEach(p => nb.extend(new naver.maps.LatLng(p.lat, p.lng)));
-        naverMap.fitBounds(nb, { top: 60, right: 60, bottom: 60, left: 60 });
+        fitNaverBoundsCapped(nb, { top: 60, right: 60, bottom: 60, left: 60 }, 14);
       }
     }
 
