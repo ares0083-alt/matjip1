@@ -1619,6 +1619,8 @@
           dotCache.clear();
           PLACES = nextPlaces;
           elSyncStatus.textContent = '구글 시트 실시간 연동 · ' + PLACES.length.toLocaleString() + '곳 (맛집 ' + mCount.toLocaleString() + ' + 여행 ' + tCount.toLocaleString() + ')';
+          if (typeof updateBmCountUI === 'function') updateBmCountUI();
+          if (typeof renderBookmarkPanel === 'function') renderBookmarkPanel();
           populateDropdowns();
           applyFilters(false);
           showToast('구글 시트 최신 데이터를 불러왔습니다.');
@@ -2605,14 +2607,14 @@
 
 
     // --- 북마크 (새로고침 유지 + 전체 삭제 아이콘) ---
-    const BOOKMARK_KEY = 'matjip_bookmarks_v1';
+    const BOOKMARK_KEY = 'matjip_bookmarks_legacy_bar';
     let bookmarks = [];
     try {
       const savedBm = JSON.parse(localStorage.getItem(BOOKMARK_KEY) || '[]');
       if (Array.isArray(savedBm)) bookmarks = savedBm;
     } catch (e) { bookmarks = []; }
 
-    function saveBookmarks() {
+    function saveLegacyBookmarks() {
       try { localStorage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarks)); } catch (e) {}
     }
 
@@ -2631,7 +2633,7 @@
         bookmarks.push({ name: p.name, region: p.region || '', dong: p.dong || '', cat: p.cat || '' });
         showToast('북마크에 추가했습니다: ' + p.name);
       }
-      saveBookmarks();
+      saveLegacyBookmarks();
       renderBookmarkBar();
       updateBookmarkDetailBtn(p);
       // 말풍선이 열려 있으면 버튼 텍스트 즉시 갱신
@@ -2690,7 +2692,7 @@
         rmBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           bookmarks.splice(idx, 1);
-          saveBookmarks();
+          saveLegacyBookmarks();
           renderBookmarkBar();
           if (state.selectedId) {
             const cur = PLACES.find(x => x.id === state.selectedId);
@@ -2992,7 +2994,7 @@
     document.getElementById('btn-clear-bookmarks').addEventListener('click', () => {
       if (bookmarks.length === 0) return;
       bookmarks = [];
-      saveBookmarks();
+      saveLegacyBookmarks();
       renderBookmarkBar();
       if (state.selectedId) {
         const cur = PLACES.find(x => x.id === state.selectedId);
@@ -4267,25 +4269,66 @@
     }
 
     // --- ②번 & ④번: 즐겨찾기(별표) 저장 · 소분류 아코디언 목록 · 방문 시 자동 해제 ---
-    const BM_KEY = 'matjip_bookmarks_v1';
+    // v2: 행 번호(id) 변경·구버전 키 충돌로 인한 초기화 방지를 위해 '가게명|지역|동' 고정 키 사용
+    const BM_KEY = 'matjip_bookmarks_v2';
+    const BM_LEGACY_KEY = 'matjip_bookmarks_v1';
     const bmExpandedCats = new Set();
+    function bmKeyOf(p) {
+      if (!p) return '';
+      return [String(p.name || '').trim(), String(p.region || '').trim(), String(p.dong || '').trim()].join('|');
+    }
     function loadBookmarks() {
+      const set = new Set();
+      let migrated = false;
       try {
-        const arr = JSON.parse(localStorage.getItem(BM_KEY) || '[]');
-        return new Set(Array.isArray(arr) ? arr.map(Number) : []);
-      } catch (e) { return new Set(); }
+        const v2 = JSON.parse(localStorage.getItem(BM_KEY) || '[]');
+        if (Array.isArray(v2)) {
+          v2.forEach(k => { if (typeof k === 'string' && k.trim()) set.add(k); });
+        }
+      } catch (e) {}
+      try {
+        const v1 = JSON.parse(localStorage.getItem(BM_LEGACY_KEY) || '[]');
+        if (Array.isArray(v1) && v1.length > 0) {
+          v1.forEach(item => {
+            if (item && typeof item === 'object' && item.name) {
+              const k = [String(item.name || '').trim(), String(item.region || '').trim(), String(item.dong || '').trim()].join('|');
+              if (k !== '||') { set.add(k); migrated = true; }
+            } else {
+              const num = Number(item);
+              if (Number.isFinite(num) && num > 0) {
+                const p = (typeof PLACES !== 'undefined') ? PLACES.find(x => x.id === num) : null;
+                if (p) { set.add(bmKeyOf(p)); migrated = true; }
+              }
+            }
+          });
+        }
+      } catch (e) {}
+      if (migrated) {
+        try { localStorage.setItem(BM_KEY, JSON.stringify([...set])); } catch (e) {}
+      }
+      return set;
     }
-    const bookmarkIds = loadBookmarks();
+    const bookmarkKeys = loadBookmarks();
     function saveBookmarks() {
-      try { localStorage.setItem(BM_KEY, JSON.stringify([...bookmarkIds])); } catch (e) {}
-      const cntEl = document.getElementById('m-bm-count');
-      if (cntEl) cntEl.textContent = bookmarkIds.size;
+      try { localStorage.setItem(BM_KEY, JSON.stringify([...bookmarkKeys])); } catch (e) {}
+      updateBmCountUI();
     }
-    window.__isBookmarked = (id) => bookmarkIds.has(Number(id));
+    function updateBmCountUI() {
+      const cntEl = document.getElementById('m-bm-count');
+      if (!cntEl) return;
+      const aliveCount = (typeof PLACES !== 'undefined' && PLACES.length)
+        ? PLACES.filter(p => bookmarkKeys.has(bmKeyOf(p))).length
+        : bookmarkKeys.size;
+      cntEl.textContent = aliveCount;
+    }
+    window.__isBookmarked = (id) => {
+      const p = PLACES.find(x => x.id === Number(id));
+      return p ? bookmarkKeys.has(bmKeyOf(p)) : false;
+    };
     function syncStarBtnUI(id) {
       const starBtn = document.getElementById('iw-star-btn');
       if (!starBtn) return;
-      const on = bookmarkIds.has(Number(id));
+      const on = window.__isBookmarked(id);
       starBtn.dataset.starred = on ? '1' : '0';
       starBtn.textContent = on ? '★' : '☆';
       starBtn.style.borderColor = on ? '#f59e0b' : '#cbd5e1';
@@ -4293,18 +4336,21 @@
       starBtn.style.color = on ? '#d97706' : '#94a3b8';
     }
     window.__iwToggleBookmark = function(id) {
-      const num = Number(id);
-      if (bookmarkIds.has(num)) bookmarkIds.delete(num);
-      else bookmarkIds.add(num);
+      const p = PLACES.find(x => x.id === Number(id));
+      if (!p) return;
+      const k = bmKeyOf(p);
+      if (bookmarkKeys.has(k)) bookmarkKeys.delete(k);
+      else bookmarkKeys.add(k);
       saveBookmarks();
-      syncStarBtnUI(num);
+      syncStarBtnUI(p.id);
       renderBookmarkPanel();
     };
     window.__removeBookmark = function(id) {
-      const num = Number(id);
-      if (bookmarkIds.delete(num)) {
+      const p = PLACES.find(x => x.id === Number(id));
+      if (!p) return;
+      if (bookmarkKeys.delete(bmKeyOf(p))) {
         saveBookmarks();
-        syncStarBtnUI(num);
+        syncStarBtnUI(p.id);
         renderBookmarkPanel();
       }
     };
@@ -4328,7 +4374,7 @@
     function renderBookmarkPanel() {
       const body = document.getElementById('m-bm-body');
       if (!body) return;
-      const items = PLACES.filter(p => bookmarkIds.has(p.id));
+      const items = PLACES.filter(p => bookmarkKeys.has(bmKeyOf(p)));
       if (!items.length) {
         body.innerHTML = '<div style="padding:14px 8px;text-align:center;font-size:11px;color:#64748b;line-height:1.4;">저장된 가게가 없어요.<br>정보창의 <b>☆</b>를 눌러<br>추가하세요.</div>';
         return;
