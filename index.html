@@ -1504,6 +1504,65 @@
       elRandomScope.textContent = '랜덤 범위: ' + label + ' · ' + eatPool.length.toLocaleString() + '곳';
     }
 
+
+    // 지역명 통일 (가평/가평군 -> 가평군, 수원/수원시 -> 수원시, 일본 오키나와 -> 일본 등)
+    function normalizeRegion(raw, cat) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (cat === '서울') {
+        if (s === '홍대입구') return '마포구';
+        if (s === '서울') return '';
+        return s;
+      }
+      if (cat === '경기') {
+        if (s === '가평' || s === '가평군') return '가평군';
+        if (s === '고양' || s === '고양시' || s === '일산') return '고양시';
+        if (s === '과천' || s === '과천시') return '과천시';
+        if (s.startsWith('부천')) return '부천시';
+        if (s.startsWith('성남')) return '성남시';
+        if (s === '수원' || s === '수원시') return '수원시';
+        if (s.startsWith('시흥')) return '시흥시';
+        if (s === '안산' || s === '안산시') return '안산시';
+        if (s.startsWith('안양')) return '안양시';
+        if (s === '양평' || s === '양평군') return '양평군';
+        if (s === '오산' || s === '오산시') return '오산시';
+        if (s === '의왕' || s === '의왕시') return '의왕시';
+        if (s === '이천' || s === '이천시') return '이천시';
+        if (s === '파주' || s === '파주시' || s === '운정신도시') return '파주시';
+        if (s === '평택' || s === '평택시' || s === '송탄') return '평택시';
+        if (s === '화성' || s === '화성시') return '화성시';
+        if (s.startsWith('인천')) return '인천';
+        return s;
+      }
+      if (cat === '지방') {
+        if (s.startsWith('강원')) return '강원';
+        if (s.startsWith('경남')) return '경남';
+        if (s.startsWith('경북')) return '경북';
+        if (s.startsWith('부산')) return '부산';
+        if (s.startsWith('인천')) return '인천';
+        if (s.startsWith('전남')) return '전남';
+        if (s.startsWith('전북')) return '전북';
+        if (s.startsWith('제주')) return '제주';
+        if (s.startsWith('충남')) return '충남';
+        if (s.startsWith('충북')) return '충북';
+        return s;
+      }
+      if (cat === '해외') {
+        if (s.startsWith('일본')) return '일본';
+        if (s.startsWith('스페인')) return '스페인';
+        if (s.startsWith('중국')) return '중국';
+        if (s.startsWith('포르투갈')) return '포르투갈';
+        if (s === '홍콩·마카오') return '홍콩·마카오';
+        if (s.startsWith('홍콩')) return '홍콩';
+        if (s.startsWith('뉴질랜드')) return '뉴질랜드';
+        if (s.startsWith('미국')) return '미국';
+        if (s.startsWith('베트남')) return '베트남';
+        if (s.startsWith('호주')) return '호주';
+        return s;
+      }
+      return s;
+    }
+
     function applyFilters(shouldFit) {
       if (shouldFit && state.selectedId !== null) {
         state.selectedId = null;
@@ -1515,7 +1574,7 @@
 
       let res = PLACES.filter(p => {
         if (state.cat && p.cat !== state.cat) return false;
-        if (state.region && p.region !== state.region && p.dong !== state.region) return false;
+        if (state.region && normalizeRegion(p.region, p.cat) !== state.region && p.region !== state.region && p.dong !== state.region) return false;
         if (state.food && p.foodLg !== state.food) return false;
         if (state.foodSm && String(p.foodSm || '').trim() !== state.foodSm) return false;
         if (state.source) {
@@ -2733,13 +2792,26 @@
       if (!btn || !lbl) return;
       btn.classList.remove('bg-emerald-600', 'border-emerald-600', 'bg-blue-600', 'border-blue-600', 'text-white');
       if (state.visitFilter === 'visited') {
-        lbl.textContent = '방문';
-        btn.classList.add('bg-emerald-600', 'border-emerald-600', 'text-white');
+        lbl.textContent = '✓ 방문';
+        btn.style.setProperty('background', '#059669', 'important');
+        btn.style.setProperty('border-color', '#047857', 'important');
+        btn.style.setProperty('color', '#ffffff', 'important');
+        btn.style.setProperty('font-weight', '800', 'important');
+        btn.style.setProperty('box-shadow', '0 2px 8px rgba(5,150,105,0.45)', 'important');
       } else if (state.visitFilter === 'unvisited') {
-        lbl.textContent = '미방문';
-        btn.classList.add('bg-blue-600', 'border-blue-600', 'text-white');
+        lbl.textContent = '○ 미방문';
+        btn.style.setProperty('background', '#2563eb', 'important');
+        btn.style.setProperty('border-color', '#1d4ed8', 'important');
+        btn.style.setProperty('color', '#ffffff', 'important');
+        btn.style.setProperty('font-weight', '800', 'important');
+        btn.style.setProperty('box-shadow', '0 2px 8px rgba(37,99,235,0.45)', 'important');
       } else {
         lbl.textContent = '방문·미';
+        btn.style.removeProperty('background');
+        btn.style.removeProperty('border-color');
+        btn.style.removeProperty('color');
+        btn.style.removeProperty('font-weight');
+        btn.style.removeProperty('box-shadow');
       }
     }
     const btnVisitCycle = document.getElementById('btn-visit-cycle');
@@ -2757,12 +2829,17 @@
           mListModeIdx = 1; // 방문 선택 시 평점 모드로 자동 전환
           mColPageIdx = 0;
           if (typeof setMobileListOpen === 'function') setMobileListOpen(true);
+        } else {
+          // 미방문 또는 전체(방문·미)로 전환 시 목록도 기본(소분류)으로 초기화하고 닫기
+          mListModeIdx = 0;
+          mColPageIdx = 0;
+          if (typeof setMobileListOpen === 'function') setMobileListOpen(false);
         }
         applyFilters(false);
         showToast(
           next === 'visited' ? '방문한 곳만 표시하고 평점 목록을 열었습니다.'
-          : next === 'unvisited' ? '미방문 곳만 표시합니다.'
-          : '방문·미방문 전체를 표시합니다.'
+          : next === 'unvisited' ? '미방문 곳만 표시합니다. (목록 초기화)'
+          : '방문·미방문 전체를 표시합니다. (목록 초기화)'
         );
       });
     }
@@ -2924,7 +3001,10 @@
       if (mOverlay.type === 'region') {
         const subSet = new Set();
         PLACES.forEach(p => {
-          if (p.cat === mOverlay.parent && p.region) subSet.add(p.region);
+          if (p.cat === mOverlay.parent) {
+            const nr = normalizeRegion(p.region, p.cat);
+            if (nr) subSet.add(nr);
+          }
         });
         items = [{ label: '전체', val: '', active: !state.region }];
         Array.from(subSet).sort((a, b) => a.localeCompare(b, 'ko')).forEach(r => {
@@ -2940,7 +3020,7 @@
         // 여행 2중(민트): 선택된 분류(서울/경기/지방/해외)의 세부 지역(region) 목록 먼저 표시
         const pool = PLACES.filter(p => p.foodLg === '여행' && (!state.cat || p.cat === state.cat));
         const counts = {};
-        pool.forEach(p => { if (p.region) counts[p.region] = (counts[p.region] || 0) + 1; });
+        pool.forEach(p => { const nr = normalizeRegion(p.region, p.cat); if (nr) counts[nr] = (counts[nr] || 0) + 1; });
         items = [{ label: '전체', val: '', active: !state.region }];
         Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).forEach(([r, cnt]) => {
           items.push({ label: r + ' (' + cnt + ')', val: r, active: state.region === r });
@@ -2954,7 +3034,7 @@
       } else if (mOverlay.type === 'travel_month') {
         const SEASON_MONTHS = { '봄': ['3','4','5'], '여름': ['6','7','8'], '가을': ['9','10','11'], '겨울': ['12','1','2'] };
         const months = SEASON_MONTHS[state.season] || [];
-        const pool = PLACES.filter(p => p.foodLg === '여행' && (!state.cat || p.cat === state.cat) && (!state.region || p.region === state.region));
+        const pool = PLACES.filter(p => p.foodLg === '여행' && (!state.cat || p.cat === state.cat) && (!state.region || normalizeRegion(p.region, p.cat) === state.region || p.region === state.region));
         items = [{ label: '전체', val: '', active: !state.travelMonth }];
         months.forEach(mo => {
           const mRe = new RegExp('(^|[^0-9])' + mo + '월');
@@ -2971,17 +3051,18 @@
           if (counts[c]) items.push({ label: c + ' (' + counts[c] + ')', val: c, active: state.cat === c });
         });
       } else if (mOverlay.type === 'food_to_country') {
-        // 4중(보라): 3중에서 '해외' 선택 시 해당 음식이 있는 나라(region)별 구분
-        const pool = PLACES.filter(p => p.cat === '해외' && p.foodLg === state.food && (!state.foodSm || String(p.foodSm || '').trim() === state.foodSm));
+        // 4중(보라): 3중에서 서울/경기/지방/해외 선택 시 구·도시·도·나라(region)별 세부 구분
+        const targetCat = mOverlay.parent || state.cat;
+        const pool = PLACES.filter(p => p.cat === targetCat && p.foodLg === state.food && (!state.foodSm || String(p.foodSm || '').trim() === state.foodSm));
         const counts = {};
-        pool.forEach(p => { if (p.region) counts[p.region] = (counts[p.region] || 0) + 1; });
+        pool.forEach(p => { const nr = normalizeRegion(p.region, p.cat); if (nr) counts[nr] = (counts[nr] || 0) + 1; });
         items = [{ label: '전체', val: '', active: !state.region }];
         Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).forEach(([c, cnt]) => {
           items.push({ label: c + ' (' + cnt + ')', val: c, active: state.region === c });
         });
       } else if (mOverlay.type === 'region_to_food') {
         // 3중(파랑): 선택된 지역(시·도 + 구/도시)에 실제로 있는 음식 대분류
-        const pool = PLACES.filter(p => p.cat === state.cat && (!state.region || p.region === state.region || p.dong === state.region) && p.foodLg && p.foodLg !== '여행');
+        const pool = PLACES.filter(p => p.cat === state.cat && (!state.region || normalizeRegion(p.region, p.cat) === state.region || p.region === state.region || p.dong === state.region) && p.foodLg && p.foodLg !== '여행');
         const counts = {};
         pool.forEach(p => { counts[p.foodLg] = (counts[p.foodLg] || 0) + 1; });
         items = [{ label: '전체', val: '', active: !state.food }];
@@ -3053,13 +3134,13 @@
             state.cat = val;
             state.region = '';
             const sc = document.getElementById('f-cat'); if (sc) sc.value = val;
-            // 3중에서 '해외' 선택 시 4중(보라): 나라별 구분!
-            if (val === '해외') {
+            // 3중에서 서울/경기/지방/해외 선택 시 4중(보라): 구·도시·도·나라별 세부 구분!
+            if (val) {
               mOverlayStack.push(mOverlay);
-              mOverlay = { type: 'food_to_country', parent: '해외', level: 4 };
+              mOverlay = { type: 'food_to_country', parent: val, level: 4 };
             }
           } else if (mOverlay.type === 'food_to_country') {
-            state.cat = '해외';
+            state.cat = mOverlay.parent || state.cat;
             state.region = val;
             if (typeof updateRegionOptions === 'function') updateRegionOptions();
             const sr = document.getElementById('f-region'); if (sr) sr.value = val;
