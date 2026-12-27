@@ -935,6 +935,7 @@
             <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 구글 지도 열기
           </a>
         </div>
+        <a id="d-source-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden mt-1.5 w-full py-2 px-2 rounded-xl text-white text-[11px] font-bold flex items-center justify-center gap-1 transition"></a>
       </div>
     </section>
 
@@ -1091,8 +1092,26 @@
         lng: r[13],
         season: r[14] || '',
         indoor: r[15] || '',
+        sourceUrl: String(r[16] || '').trim(),
       };
     });
+
+    function getSourceLinkInfo(rawUrl) {
+      const url = String(rawUrl || '').trim();
+      if (!/^https?:\/\//i.test(url)) return null;
+      let host = '';
+      try { host = new URL(url).hostname.toLowerCase(); } catch (e) { return null; }
+      if (host.includes('youtube.com') || host.includes('youtu.be')) {
+        return { label: '유튜브 영상 보기', shortLabel: '유튜브', bg: '#dc2626', url };
+      }
+      if (host.includes('instagram.com')) {
+        return { label: '인스타그램 보기', shortLabel: '인스타', bg: '#e1306c', url };
+      }
+      if (host.includes('blog.naver.com') || host.includes('naver.me') || host.includes('tistory.com') || host.includes('brunch.co.kr')) {
+        return { label: '블로그 보기', shortLabel: '블로그', bg: '#03c75a', url };
+      }
+      return { label: '출처 링크 열기', shortLabel: '출처 링크', bg: '#475569', url };
+    }
 
     const FOOD_COLORS = {
       '중식·만두': '#f97316',
@@ -1368,6 +1387,7 @@
               lng: lng,
               season: String(it.season || '').trim(),
               indoor: String(it.indoor || '').trim(),
+              sourceUrl: String(it.sourceUrl || '').trim(),
             };
           });
 
@@ -1785,6 +1805,10 @@
           `).join('');
           const srcLabel = p.source ? escapeHtml(p.source) : '출처 없음';
           const dupLabel = p.dupSource ? `<div style="font-size:10px;color:#64748b;margin-top:2px;">중복: ${escapeHtml(p.dupSource)}</div>` : '';
+          const srcInfo = getSourceLinkInfo(p.sourceUrl);
+          const srcBtnHtml = srcInfo
+            ? `<a href="${escapeHtml(srcInfo.url)}" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px;text-align:center;padding:6px 8px;border-radius:8px;background:${srcInfo.bg};color:#fff;font-size:11px;font-weight:800;text-decoration:none;">${escapeHtml(srcInfo.label)}</a>`
+            : '';
           return `
             <div class="nm-info" id="iw-card-${p.id}" style="padding:10px 11px;">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
@@ -1826,6 +1850,7 @@
                 <a href="${p.mapUrl}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:5px 6px;border-radius:8px;background:#0f766e;color:#fff;font-size:11px;font-weight:700;text-decoration:none;">네이버 지도</a>
                 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(([p.dong || p.region, p.name].filter(Boolean).join(' ')).trim())}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:5px 6px;border-radius:8px;background:#2563eb;color:#fff;font-size:11px;font-weight:700;text-decoration:none;">구글 지도</a>
               </div>
+              ${srcBtnHtml}
             </div>
           `;
         })();
@@ -2516,6 +2541,20 @@
       }
       document.getElementById('d-map-link').href = p.mapUrl;
       document.getElementById('d-gmap-link').href = getGoogleMapUrl(p);
+      const dSrcLink = document.getElementById('d-source-link');
+      if (dSrcLink) {
+        const dSrcInfo = getSourceLinkInfo(p.sourceUrl);
+        if (dSrcInfo) {
+          dSrcLink.href = dSrcInfo.url;
+          dSrcLink.textContent = dSrcInfo.label;
+          dSrcLink.style.backgroundColor = dSrcInfo.bg;
+          dSrcLink.classList.remove('hidden');
+        } else {
+          dSrcLink.href = '#';
+          dSrcLink.textContent = '';
+          dSrcLink.classList.add('hidden');
+        }
+      }
       elDetail.classList.remove('hidden');
       updateBackBtnStyle();
 
