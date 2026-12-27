@@ -376,16 +376,22 @@
     .m-sub-chip:hover { background: #e2e8f0; }
     .m-sub-chip.active { background: #059669; color: #ffffff; border-color: #059669; }
 
-    /* 3번: 왼쪽 세로 목록 접기/펼치기 버튼 + 목록 패널 */
-    #m-list-toggle {
-      display: inline-flex !important;
-      align-items: center;
-      gap: 5px;
+    /* 3번: 왼쪽 상단 가로 액션 버튼 줄 (목록 · 즐겨찾기 · 검색) */
+    #m-top-actions {
       position: fixed;
       top: 60px;
       left: 10px;
-      z-index: 445;
-      padding: 8px 12px;
+      z-index: 446;
+      display: inline-flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+    }
+    #m-list-toggle, #m-bm-toggle, #m-search-toggle {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 11px;
       border-radius: 12px;
       background: rgba(255,255,255,0.97);
       backdrop-filter: blur(8px);
@@ -395,8 +401,59 @@
       font-weight: 700;
       color: #0f172a;
       cursor: pointer;
+      white-space: nowrap;
     }
-    #m-list-toggle.open { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    #btn-bounds-filter, #btn-reload-sheet { display: none !important; }
+    #m-list-toggle.open, #m-search-toggle.open { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    #m-bm-toggle.open { background: #f59e0b; color: #ffffff; border-color: #d97706; }
+
+    /* ②번 즐겨찾기 패널 (슬림·식당명 전용) & ③번 가게 검색 패널 */
+    #m-bm-panel, #m-search-panel {
+      display: none;
+      position: fixed;
+      top: 102px;
+      left: 10px;
+      width: 248px;
+      max-width: calc(100vw - 20px);
+      max-height: 68vh;
+      z-index: 460;
+      background: rgba(255,255,255,0.98);
+      backdrop-filter: blur(10px);
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(15,23,42,0.16);
+      overflow: hidden;
+      flex-direction: column;
+    }
+    #m-bm-panel {
+      width: 148px;
+      max-width: 48vw;
+    }
+    #m-bm-panel.open, #m-search-panel.open { display: flex; }
+    .bm-cat-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 11px; border: none; border-bottom: 1px solid #f1f5f9;
+      background: #f8fafc; font-size: 12px; font-weight: 700; color: #0f172a; cursor: pointer; text-align: left;
+    }
+    .bm-cat-btn:hover { background: #fef3c7; }
+    .bm-item-btn {
+      width: 100%; display: flex; flex-direction: column; gap: 1px;
+      padding: 7px 14px; border: none; border-bottom: 1px solid #f1f5f9;
+      background: #fff; text-align: left; cursor: pointer;
+    }
+    .bm-item-btn:hover { background: #ecfdf5; }
+    /* ⑤번 출처·중복출처 1줄 가로 스크롤 고정 */
+    .iw-dup-strip {
+      display: flex; align-items: center; gap: 4px;
+      overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      white-space: nowrap; flex: 1; min-width: 0; padding-bottom: 1px;
+    }
+    .iw-dup-strip::-webkit-scrollbar { display: none; }
+    .iw-dup-pill {
+      display: inline-block; flex-shrink: 0; padding: 2px 7px; border-radius: 9999px;
+      font-size: 10px; font-weight: 700; background: #f1f5f9; color: #475569;
+    }
+    .iw-dup-pill.primary { background: #eff6ff; color: #1d4ed8; }
 
     /* 3번: 왼쪽 세로 슬림 목록 컬럼 (상호명 ↻ 평점 · 출처 · 지역 전환) + #detail-card 제거 */
     #detail-card { display: none !important; }
@@ -421,6 +478,32 @@
       overflow: hidden;
     }
     #m-side-list.open { display: flex !important; }
+    #m-list-mode-tabs {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 10px;
+      background: #e2e8f0;
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+    .m-mode-tab {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #475569;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .m-mode-tab.active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.18);
+    }
     #m-list-mode-btn {
       flex-shrink: 0;
       width: 100%;
@@ -988,13 +1071,13 @@
 
         <!-- Row 2: 현 지도에서 보기 + 음식별 색상 (+ 시트 새로고침) -->
         <div id="map-action-row" class="flex items-center justify-end gap-1.5 pointer-events-auto flex-wrap">
-          <button id="btn-bounds-filter" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
+          <button id="btn-bounds-filter" style="display:none !important;" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <i data-lucide="scan-search" class="w-3.5 h-3.5"></i> 현 지도
           </button>
           <button id="btn-visit-cycle" class="shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <span id="visit-cycle-label">방문·미</span>
           </button>
-          <button id="btn-reload-sheet" class="hidden shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
+          <button id="btn-reload-sheet" style="display:none !important;" class="hidden shrink-0 bg-white/95 backdrop-blur border border-gray-200 shadow-sm hover:bg-gray-50 text-gray-700 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 transition">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 새로고침
           </button>
         </div>
@@ -1032,8 +1115,26 @@
       </div>
       <div id="m-sub-drawer"></div>
 
-      <!-- 모바일 전용 3번: 왼쪽 세로 목록 접기/펼치기 + 스와이프 카드 -->
-      <button type="button" id="m-list-toggle">☰ 목록 <span id="m-list-count">0</span></button>
+      <!-- 왼쪽 상단 통합 버튼 줄: ①목록 · ②즐겨찾기 · ③검색 -->
+      <div id="m-top-actions">
+        <button type="button" id="m-list-toggle">☰ 목록 <span id="m-list-count">0</span></button>
+        <button type="button" id="m-bm-toggle" title="즐겨찾기 목록">⭐ <span id="m-bm-count">0</span></button>
+        <button type="button" id="m-search-toggle" title="가게 검색">🔍 검색</button>
+      </div>
+      <div id="m-bm-panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 8px;border-bottom:1px solid #fde68a;background:#fffbeb;flex-shrink:0;">
+          <span style="font-size:11px;font-weight:800;color:#92400e;white-space:nowrap;">⭐ 즐겨찾기</span>
+          <button type="button" onclick="window.__toggleBmPanel(false)" title="즐겨찾기 닫기" style="border:none;background:#fef3c7;color:#92400e;border-radius:6px;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
+        </div>
+        <div id="m-bm-body" style="overflow-y:auto;min-height:70px;flex:1 1 auto;max-height:calc(68vh - 40px);"></div>
+      </div>
+      <div id="m-search-panel">
+        <div style="display:flex;align-items:center;gap:6px;padding:8px 9px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+          <input type="text" id="m-search-input" placeholder="가게명·지역·음식 검색" autocomplete="off" style="flex:1;min-width:0;padding:6px 9px;font-size:12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;outline:none;" />
+          <button type="button" onclick="window.__toggleSearchPanel(false)" style="border:none;background:transparent;font-size:13px;font-weight:800;color:#64748b;cursor:pointer;">✕</button>
+        </div>
+        <div id="m-search-results" style="overflow-y:auto;max-height:calc(68vh - 48px);"></div>
+      </div>
       <div id="m-side-list"></div>
 
       <!-- 모바일 전용 하단 고정 탭 바 (<= 900px에서만 표시) -->
@@ -1667,9 +1768,7 @@
           }
         }
         if (state.travelMonth) {
-          const sm = String(p.foodSm || '');
-          const mRe = new RegExp('(^|[^0-9])' + state.travelMonth + '월');
-          if (!mRe.test(sm)) return false;
+          if (!matchesTravelMonth(p.foodSm, state.travelMonth)) return false;
         }
         if (state.indoor && p.indoor !== state.indoor) return false;
         if (q) {
@@ -1857,19 +1956,26 @@
             </div>
           `).join('');
           const srcLabel = p.source ? escapeHtml(p.source) : '출처 없음';
-          const dupLabel = p.dupSource ? `<div style="font-size:10px;color:#64748b;margin-top:2px;">중복: ${escapeHtml(p.dupSource)}</div>` : '';
+          const dupPillsHtml = p.dupSource
+            ? String(p.dupSource).split(/[,|/]+/).map(s => s.trim()).filter(Boolean).map(s => `<span class="iw-dup-pill">중복 · ${escapeHtml(s)}</span>`).join('')
+            : '';
+          const isBm = window.__isBookmarked ? window.__isBookmarked(p.id) : false;
           const srcBtnHtml = buildSourceLinksStripHtml(p);
           return `
             <div class="nm-info" id="iw-card-${p.id}" style="padding:10px 11px;">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
-                <div style="font-weight:800;font-size:14px;color:#0f172a;line-height:1.25;">${escapeHtml(p.name)}</div>
-                <button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}state.selectedId=null;renderMarkers();" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
+                <div style="font-weight:800;font-size:14px;color:#0f172a;line-height:1.25;flex:1;min-width:0;">${escapeHtml(p.name)}</div>
+                <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                  <button type="button" id="iw-star-btn" data-starred="${isBm ? '1' : '0'}" onclick="window.__iwToggleBookmark(${p.id})" title="즐겨찾기" style="border:1px solid ${isBm ? '#f59e0b' : '#cbd5e1'};background:${isBm ? '#fef3c7' : '#f8fafc'};color:${isBm ? '#d97706' : '#94a3b8'};border-radius:6px;padding:1px 6px;font-size:13px;line-height:1.2;cursor:pointer;">${isBm ? '★' : '☆'}</button>
+                  <button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}state.selectedId=null;renderMarkers();" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
+                </div>
               </div>
-              <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                <span style="display:inline-block;padding:2px 7px;border-radius:9999px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;">${srcLabel}</span>
-                <button type="button" id="iw-visit-btn" data-visited="${p.visited ? '1' : '0'}" onclick="window.__iwToggleVisit(${p.id})" style="border:1px solid ${p.visited ? '#059669' : '#cbd5e1'};background:${p.visited ? '#ecfdf5' : '#f8fafc'};color:${p.visited ? '#047857' : '#475569'};border-radius:9999px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;">${p.visited ? '방문 완료' : '미방문'}</button>
+              <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <div class="iw-dup-strip">
+                  <span class="iw-dup-pill primary">${srcLabel}</span>${dupPillsHtml}
+                </div>
+                <button type="button" id="iw-visit-btn" data-visited="${p.visited ? '1' : '0'}" onclick="window.__iwToggleVisit(${p.id})" style="border:1px solid ${p.visited ? '#059669' : '#cbd5e1'};background:${p.visited ? '#ecfdf5' : '#f8fafc'};color:${p.visited ? '#047857' : '#475569'};border-radius:9999px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;flex-shrink:0;">${p.visited ? '방문 완료' : '미방문'}</button>
               </div>
-              ${dupLabel}
 
               <!-- 1. 내 평점 칸 -->
               <div style="margin-top:7px;padding:6px 8px;border-radius:9px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -1968,6 +2074,7 @@
       btn.style.borderColor = next ? '#059669' : '#cbd5e1';
       btn.style.background = next ? '#ecfdf5' : '#f8fafc';
       btn.style.color = next ? '#047857' : '#475569';
+      if (next && window.__removeBookmark) window.__removeBookmark(id);
     };
 
     window.__iwSavePlace = async function(id) {
@@ -1987,6 +2094,7 @@
       p.guestRatings = pairs.join(', ');
       const vBtn = document.getElementById('iw-visit-btn');
       if (vBtn) p.visited = vBtn.dataset.visited === '1';
+      if (p.visited && window.__removeBookmark) window.__removeBookmark(p.id);
 
       // 로컬 캐시 업데이트
       try {
@@ -3013,15 +3121,50 @@
     const elMListToggle = document.getElementById('m-list-toggle');
     const elMSideList = document.getElementById('m-side-list');
 
+    function safeViewportCount() {
+      try {
+        if (typeof getViewportFiltered === 'function') {
+          const arr = getViewportFiltered();
+          if (Array.isArray(arr)) return arr.length;
+        }
+      } catch (e) {}
+      return (typeof state !== 'undefined' && Array.isArray(state.filtered)) ? state.filtered.length : 0;
+    }
+
+    function isAnyLeftPanelOpen() {
+      const bmP = document.getElementById('m-bm-panel');
+      const srP = document.getElementById('m-search-panel');
+      return Boolean(mListOpen || (bmP && bmP.classList.contains('open')) || (srP && srP.classList.contains('open')));
+    }
+
+    function syncTopActionButton() {
+      if (!elMListToggle) return;
+      const anyOpen = isAnyLeftPanelOpen();
+      const wrap = document.getElementById('m-top-actions');
+      if (wrap) wrap.classList.toggle('panel-open', anyOpen);
+      elMListToggle.classList.toggle('open', anyOpen);
+      elMListToggle.style.background = anyOpen ? '#0f172a' : 'rgba(255,255,255,0.97)';
+      elMListToggle.style.color = anyOpen ? '#ffffff' : '#0f172a';
+      elMListToggle.style.borderColor = anyOpen ? '#0f172a' : '#cbd5e1';
+      elMListToggle.innerHTML = anyOpen
+        ? '✕ 닫기'
+        : '☰ 목록 <span id="m-list-count">' + safeViewportCount().toLocaleString() + '</span>';
+    }
+
     function setMobileListOpen(open) {
       mListOpen = !!open;
-      if (elMSideList) elMSideList.classList.toggle('open', mListOpen);
-      if (elMListToggle) {
-        elMListToggle.classList.toggle('open', mListOpen);
-        elMListToggle.innerHTML = mListOpen
-          ? '✕ 닫기'
-          : '☰ 목록 <span id="m-list-count">' + getViewportFiltered().length.toLocaleString() + '</span>';
+      if (mListOpen) {
+        const bmP = document.getElementById('m-bm-panel');
+        const bmB = document.getElementById('m-bm-toggle');
+        if (bmP) bmP.classList.remove('open');
+        if (bmB) bmB.classList.remove('open');
+        const srP = document.getElementById('m-search-panel');
+        const srB = document.getElementById('m-search-toggle');
+        if (srP) srP.classList.remove('open');
+        if (srB) srB.classList.remove('open');
       }
+      if (elMSideList) elMSideList.classList.toggle('open', mListOpen);
+      syncTopActionButton();
       if (mListOpen) { renderMobileSideList(); requestAnimationFrame(() => renderMobileSideList()); }
     }
 
@@ -3125,9 +3268,8 @@
         const pool = PLACES.filter(p => p.foodLg === '여행' && (!state.cat || p.cat === state.cat) && (!state.region || normalizeRegion(p.region, p.cat) === state.region || p.region === state.region));
         items = [{ label: '전체', val: '', active: !state.travelMonth }];
         months.forEach(mo => {
-          const mRe = new RegExp('(^|[^0-9])' + mo + '월');
-          const cnt = pool.filter(p => mRe.test(String(p.foodSm || ''))).length;
-          items.push({ label: mo + '월' + (cnt ? ' (' + cnt + ')' : ''), val: mo, active: state.travelMonth === mo });
+          const cnt = pool.filter(p => matchesTravelMonth(p.foodSm, mo)).length;
+          items.push({ label: mo + '월 (' + cnt + ')', val: mo, active: state.travelMonth === mo });
         });
       } else if (mOverlay.type === 'food_to_region') {
         // 3중(파랑): 선택된 음식(대+소분류)이 실제로 있는 지역(서울·경기·지방·해외)
@@ -3437,9 +3579,12 @@
         document.body.appendChild(dc);
       }
       if (!elMSideList) return;
-      if (!document.getElementById('m-list-mode-btn')) {
+      if (!document.getElementById('m-list-mode-tabs')) {
         elMSideList.innerHTML = `
-          <button type="button" id="m-list-mode-btn" title="눌러서 표시 항목 변경">소분류 ↻</button>
+          <div id="m-list-mode-tabs" role="tablist" aria-label="목록 보기 전환">
+            <button type="button" class="m-mode-tab active" data-mode-idx="0">소분류</button>
+            <button type="button" class="m-mode-tab" data-mode-idx="1">평점</button>
+          </div>
           <div id="m-chip-scroll"></div>
           <div id="m-col-pager">
             <button type="button" class="m-col-pg-btn" id="m-col-prev">‹</button>
@@ -3447,16 +3592,19 @@
             <button type="button" class="m-col-pg-btn" id="m-col-next">›</button>
           </div>
         `;
-        const mb = document.getElementById('m-list-mode-btn');
-        if (mb) mb.addEventListener('click', () => {
-          mListModeIdx = (mListModeIdx + 1) % M_LIST_MODES.length;
-          mColPageIdx = 0;
-          if ((typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating)) {
-            mExpandedSm = null;
-            mExpandedRating = null;
-            if (typeof renderMarkers === 'function') renderMarkers();
-          }
-          renderMobileSideList();
+        elMSideList.querySelectorAll('.m-mode-tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            const nextIdx = Number(tab.dataset.modeIdx);
+            if (nextIdx === mListModeIdx) return;
+            mListModeIdx = nextIdx;
+            mColPageIdx = 0;
+            if ((typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating)) {
+              mExpandedSm = null;
+              mExpandedRating = null;
+              if (typeof renderMarkers === 'function') renderMarkers();
+            }
+            renderMobileSideList();
+          });
         });
         const sc = document.getElementById('m-chip-scroll');
         if (sc) {
@@ -3539,7 +3687,7 @@
       ensureSplitStructure();
       const vpList = getViewportFiltered();
       const total = vpList.length;
-      if (!mListOpen && elMListToggle) {
+      if (!isAnyLeftPanelOpen() && elMListToggle) {
         elMListToggle.innerHTML = '☰ 목록 <span id="m-list-count">' + total.toLocaleString() + '</span>';
       }
       const mb = document.getElementById('m-list-mode-btn');
@@ -3548,7 +3696,9 @@
       if (!scroller) return;
 
       const mode = M_LIST_MODES[mListModeIdx] || M_LIST_MODES[0];
-      if (mb) mb.textContent = mode.label + ' ↻';
+      document.querySelectorAll('#m-list-mode-tabs .m-mode-tab').forEach(tab => {
+        tab.classList.toggle('active', Number(tab.dataset.modeIdx) === mListModeIdx);
+      });
 
       if (total === 0) {
         scroller.innerHTML = '<div class="m-col-page"><span class="text-[11px] text-slate-400 text-center py-4">결과 없음</span></div>';
@@ -3813,7 +3963,21 @@
     if (elMCatBadge) elMCatBadge.addEventListener('click', () => goToRow(mRowIndex + 1));
     if (elMRowUp) elMRowUp.addEventListener('click', () => goToRow(mRowIndex - 1));
     if (elMRowDown) elMRowDown.addEventListener('click', () => goToRow(mRowIndex + 1));
-    if (elMListToggle) elMListToggle.addEventListener('click', () => setMobileListOpen(!mListOpen));
+    if (elMListToggle) elMListToggle.addEventListener('click', () => {
+      if (isAnyLeftPanelOpen()) {
+        const bmP = document.getElementById('m-bm-panel');
+        const bmB = document.getElementById('m-bm-toggle');
+        if (bmP) bmP.classList.remove('open');
+        if (bmB) bmB.classList.remove('open');
+        const srP = document.getElementById('m-search-panel');
+        const srB = document.getElementById('m-search-toggle');
+        if (srP) srP.classList.remove('open');
+        if (srB) srB.classList.remove('open');
+        setMobileListOpen(false);
+      } else {
+        setMobileListOpen(true);
+      }
+    });
 
     const _origRenderList = renderList;
     renderList = function() {
@@ -3832,6 +3996,198 @@
         navigator.serviceWorker.register('sw.js').catch(() => {});
       });
     }
-</script>
+
+    // --- ①번 개선: 월 필터 범위 지원 (예: "4월", "3~5월", "4-5월") ---
+    function matchesTravelMonth(rawSm, targetMonth) {
+      const mo = Number(targetMonth);
+      if (!mo) return true;
+      const s = String(rawSm || '');
+      const exactRe = new RegExp('(^|[^0-9])' + mo + '월');
+      if (exactRe.test(s)) return true;
+      const rangeMatches = s.matchAll(/(\d{1,2})\s*[~-]\s*(\d{1,2})\s*월/g);
+      for (const m of rangeMatches) {
+        const a = Number(m[1]), b = Number(m[2]);
+        if (a <= b && mo >= a && mo <= b) return true;
+        if (a > b && (mo >= a || mo <= b)) return true;
+      }
+      return false;
+    }
+
+    // --- ②번 & ④번: 즐겨찾기(별표) 저장 · 소분류 아코디언 목록 · 방문 시 자동 해제 ---
+    const BM_KEY = 'matjip_bookmarks_v1';
+    const bmExpandedCats = new Set();
+    function loadBookmarks() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(BM_KEY) || '[]');
+        return new Set(Array.isArray(arr) ? arr.map(Number) : []);
+      } catch (e) { return new Set(); }
+    }
+    const bookmarkIds = loadBookmarks();
+    function saveBookmarks() {
+      try { localStorage.setItem(BM_KEY, JSON.stringify([...bookmarkIds])); } catch (e) {}
+      const cntEl = document.getElementById('m-bm-count');
+      if (cntEl) cntEl.textContent = bookmarkIds.size;
+    }
+    window.__isBookmarked = (id) => bookmarkIds.has(Number(id));
+    function syncStarBtnUI(id) {
+      const starBtn = document.getElementById('iw-star-btn');
+      if (!starBtn) return;
+      const on = bookmarkIds.has(Number(id));
+      starBtn.dataset.starred = on ? '1' : '0';
+      starBtn.textContent = on ? '★' : '☆';
+      starBtn.style.borderColor = on ? '#f59e0b' : '#cbd5e1';
+      starBtn.style.background = on ? '#fef3c7' : '#f8fafc';
+      starBtn.style.color = on ? '#d97706' : '#94a3b8';
+    }
+    window.__iwToggleBookmark = function(id) {
+      const num = Number(id);
+      if (bookmarkIds.has(num)) bookmarkIds.delete(num);
+      else bookmarkIds.add(num);
+      saveBookmarks();
+      syncStarBtnUI(num);
+      renderBookmarkPanel();
+    };
+    window.__removeBookmark = function(id) {
+      const num = Number(id);
+      if (bookmarkIds.delete(num)) {
+        saveBookmarks();
+        syncStarBtnUI(num);
+        renderBookmarkPanel();
+      }
+    };
+    function focusAndOpenPlace(id) {
+      const p = PLACES.find(x => x.id === Number(id));
+      if (!p) return;
+      window.__toggleBmPanel(false);
+      window.__toggleSearchPanel(false);
+      if (typeof mListOpen !== 'undefined' && mListOpen && window.innerWidth <= 900 && typeof setMobileListOpen === 'function') {
+        setMobileListOpen(false);
+      }
+      if (Number.isFinite(p.lat) && Number.isFinite(p.lng) && naverMap && !isWorldMapActive) {
+        naverMap.setCenter(new naver.maps.LatLng(p.lat, p.lng));
+        if (naverMap.getZoom() < 14) naverMap.setZoom(14);
+      } else if (Number.isFinite(p.lat) && Number.isFinite(p.lng) && worldMap && isWorldMapActive) {
+        worldMap.setView([p.lat, p.lng], Math.max(worldMap.getZoom(), 14));
+      }
+      if (typeof selectPlace === 'function') selectPlace(p.id, false);
+      else openPlacePopup(p, null);
+    }
+    function renderBookmarkPanel() {
+      const body = document.getElementById('m-bm-body');
+      if (!body) return;
+      const items = PLACES.filter(p => bookmarkIds.has(p.id));
+      if (!items.length) {
+        body.innerHTML = '<div style="padding:14px 8px;text-align:center;font-size:11px;color:#64748b;line-height:1.4;">저장된 가게가 없어요.<br>정보창의 <b>☆</b>를 눌러<br>추가하세요.</div>';
+        return;
+      }
+      const groups = new Map();
+      items.forEach(p => {
+        const key = (p.foodSm && String(p.foodSm).trim()) ? String(p.foodSm).trim() : (p.foodLg || '기타');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(p);
+      });
+      const sorted = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ko'));
+      body.innerHTML = sorted.map(([cat, list]) => {
+        const isOpen = bmExpandedCats.has(cat);
+        const rowsHtml = isOpen ? list.map(p => {
+          return `<button type="button" class="bm-item-btn" data-bm-id="${p.id}" style="padding:7px 10px;">
+            <span style="font-size:11.5px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;">${escapeHtml(p.name)}</span>
+          </button>`;
+        }).join('') : '';
+        return `<div>
+          <button type="button" class="bm-cat-btn" data-bm-cat="${escapeHtml(cat)}">
+            <span>${escapeHtml(cat)} <span style="color:#d97706;">(${list.length})</span></span>
+            <span style="font-size:10px;color:#64748b;">${isOpen ? '▲' : '▼'}</span>
+          </button>
+          ${rowsHtml}
+        </div>`;
+      }).join('');
+      body.querySelectorAll('.bm-cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const c = btn.dataset.bmCat;
+          if (bmExpandedCats.has(c)) bmExpandedCats.delete(c);
+          else bmExpandedCats.add(c);
+          renderBookmarkPanel();
+        });
+      });
+      body.querySelectorAll('.bm-item-btn').forEach(btn => {
+        btn.addEventListener('click', () => focusAndOpenPlace(btn.dataset.bmId));
+      });
+    }
+    window.__toggleBmPanel = function(force) {
+      const panel = document.getElementById('m-bm-panel');
+      const btn = document.getElementById('m-bm-toggle');
+      if (!panel || !btn) return;
+      const open = (typeof force === 'boolean') ? force : !panel.classList.contains('open');
+      panel.classList.toggle('open', open);
+      btn.classList.toggle('open', open);
+      if (open) {
+        const srP = document.getElementById('m-search-panel');
+        const srB = document.getElementById('m-search-toggle');
+        if (srP) srP.classList.remove('open');
+        if (srB) srB.classList.remove('open');
+        if (typeof setMobileListOpen === 'function') setMobileListOpen(false);
+        renderBookmarkPanel();
+      }
+      if (typeof syncTopActionButton === 'function') syncTopActionButton();
+    };
+    const elBmToggle = document.getElementById('m-bm-toggle');
+    if (elBmToggle) elBmToggle.addEventListener('click', () => window.__toggleBmPanel());
+    saveBookmarks();
+
+    // --- ③번: 가게 검색 기능 (가게명·지역·음식 즉시 검색) ---
+    function renderSearchResults(qRaw) {
+      const wrap = document.getElementById('m-search-results');
+      if (!wrap) return;
+      const q = String(qRaw || '').trim().toLowerCase();
+      if (!q) {
+        wrap.innerHTML = '<div style="padding:14px 12px;text-align:center;font-size:11px;color:#64748b;">가게명, 동네, 음식 종류를 입력해 보세요.</div>';
+        return;
+      }
+      const hits = PLACES.filter(p => {
+        const hay = [p.name, p.region, p.dong, p.foodLg, p.foodSm, p.source].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(q);
+      }).slice(0, 40);
+      if (!hits.length) {
+        wrap.innerHTML = '<div style="padding:14px 12px;text-align:center;font-size:12px;color:#64748b;">검색 결과가 없어요.</div>';
+        return;
+      }
+      wrap.innerHTML = hits.map(p => {
+        const loc = [p.region, p.dong].filter(Boolean).join(' ');
+        const food = [p.foodLg, p.foodSm].filter(Boolean).join(' · ');
+        return `<button type="button" class="bm-item-btn" data-sr-id="${p.id}">
+          <span style="font-size:12px;font-weight:700;color:#0f172a;">${escapeHtml(p.name)}</span>
+          <span style="font-size:10px;color:#64748b;">${escapeHtml([loc, food].filter(Boolean).join(' | '))}</span>
+        </button>`;
+      }).join('');
+      wrap.querySelectorAll('.bm-item-btn').forEach(btn => {
+        btn.addEventListener('click', () => focusAndOpenPlace(btn.dataset.srId));
+      });
+    }
+    window.__toggleSearchPanel = function(force) {
+      const panel = document.getElementById('m-search-panel');
+      const btn = document.getElementById('m-search-toggle');
+      const input = document.getElementById('m-search-input');
+      if (!panel || !btn) return;
+      const open = (typeof force === 'boolean') ? force : !panel.classList.contains('open');
+      panel.classList.toggle('open', open);
+      btn.classList.toggle('open', open);
+      if (open) {
+        const bmP = document.getElementById('m-bm-panel');
+        const bmB = document.getElementById('m-bm-toggle');
+        if (bmP) bmP.classList.remove('open');
+        if (bmB) bmB.classList.remove('open');
+        if (typeof setMobileListOpen === 'function') setMobileListOpen(false);
+        renderSearchResults(input ? input.value : '');
+        setTimeout(() => { if (input) input.focus(); }, 60);
+      }
+      if (typeof syncTopActionButton === 'function') syncTopActionButton();
+    };
+    const elSearchToggle = document.getElementById('m-search-toggle');
+    if (elSearchToggle) elSearchToggle.addEventListener('click', () => window.__toggleSearchPanel());
+    const elSearchInput = document.getElementById('m-search-input');
+    if (elSearchInput) elSearchInput.addEventListener('input', (e) => renderSearchResults(e.target.value));
+
+  </script>
 </body>
 </html>
