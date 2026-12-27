@@ -194,31 +194,97 @@
       box-shadow: 0 4px 16px rgba(15,23,42,0.12);
       overflow: hidden;
       padding: 0 6px;
-      gap: 4px;
+      gap: 5px;
+      transition: background 0.16s ease, border-color 0.16s ease;
     }
-    #m-cat-badge {
+    #m-cat-bar.is-overlay {
+      background: #ecfdf5;
+      border-color: #059669;
+    }
+    #m-cat-bar.is-overlay.lvl3 {
+      background: #eff6ff;
+      border-color: #2563eb;
+    }
+    #m-cat-bar.is-overlay.lvl4 {
+      background: #f5f3ff;
+      border-color: #7c3aed;
+    }
+    #m-cat-toggle {
+      position: relative;
+      z-index: 6;
       flex-shrink: 0;
+      width: 40px;
+      height: 34px;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      padding: 4px 9px;
+      justify-content: center;
       border-radius: 10px;
       background: #0f172a;
       color: #ffffff;
-      font-size: 11px;
+      font-size: 16px;
       font-weight: 800;
+      line-height: 1;
+      border: none;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease, background 0.14s ease;
+    }
+    #m-cat-toggle:active { transform: scale(0.93); }
+    #m-cat-toggle.is-back {
+      background: #059669;
+      font-size: 18px;
+    }
+    #m-cat-toggle.is-back.lvl3 { background: #2563eb; }
+    #m-cat-toggle.is-back.lvl4 { background: #7c3aed; }
+    #m-cat-toggle.is-back.neutral { background: #0f172a; }
+    #m-cat-label {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-width: 46px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9999px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
       white-space: nowrap;
       cursor: pointer;
       user-select: none;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    #m-cat-label:hover { background: #e2e8f0; }
+    #m-cat-label.is-all {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    #m-cat-label .m-cat-sub {
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+    #m-cat-divider {
+      flex-shrink: 0;
+      width: 1px;
+      height: 22px;
+      background: #cbd5e1;
+      margin: 0 2px;
     }
     #m-row-scroller {
       flex: 1;
       min-width: 0;
       height: 42px;
-      overflow-y: auto;
+      overflow-y: hidden;
       overflow-x: hidden;
       scroll-snap-type: y mandatory;
-      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      touch-action: pan-x;
       scrollbar-width: none;
     }
     #m-row-scroller::-webkit-scrollbar { display: none; }
@@ -231,6 +297,7 @@
       overflow-y: hidden;
       flex-wrap: nowrap;
       scroll-snap-align: start;
+      scroll-snap-stop: always;
       padding: 0 4px;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
@@ -288,26 +355,26 @@
     #m-overlay-bar {
       display: none;
       position: absolute;
-      inset: 0;
+      top: 0;
+      bottom: 0;
+      left: 50px;
+      right: 0;
       z-index: 5;
       background: #ecfdf5;
-      box-shadow: inset 0 0 0 2px #059669;
-      border-radius: 15px;
+      border-radius: 0 15px 15px 0;
       align-items: center;
-      padding: 0 6px;
+      padding: 0 8px 0 4px;
       gap: 6px;
     }
     #m-overlay-bar.open { display: flex !important; }
     #m-overlay-bar.lvl3 {
       background: #eff6ff !important;
-      box-shadow: inset 0 0 0 2px #2563eb !important;
     }
     #m-overlay-bar.lvl3 #m-overlay-back {
       background: #2563eb !important;
     }
     #m-overlay-bar.lvl4 {
       background: #f5f3ff !important;
-      box-shadow: inset 0 0 0 2px #7c3aed !important;
     }
     #m-overlay-bar.lvl4 #m-overlay-back {
       background: #7c3aed !important;
@@ -762,8 +829,10 @@
 
     /* 좁은(모바일) 화면 미세 조정 */
     @media (max-width: 900px) {
-      #m-cat-bar { top: 8px; left: 8px; right: 8px; }
-      #m-cat-bar { top: 8px; left: 8px; right: 8px; }
+      #m-cat-bar { top: 8px; left: 8px; right: 8px; padding: 0 6px; gap: 5px; }
+      #m-cat-toggle { width: 38px; height: 34px; }
+      #m-overlay-bar { left: 48px; }
+      #m-cat-label { min-width: 44px; height: 32px; padding: 0 9px; font-size: 11.5px; }
       #m-sub-drawer { top: 52px; left: 8px; right: 8px; padding: 10px; }
       #m-list-toggle { top: 56px; left: 8px; padding: 7px 11px; }
       #m-side-list {
@@ -1102,7 +1171,9 @@
 
       <!-- 통합 2번: 한 줄 2축 스와이프 바 (상·하: 지역/음식/출처/여행, 좌·우: 소분류 칩) -->
       <div id="m-cat-bar">
-        <button type="button" id="m-cat-badge" title="눌러서 다음 분류로 이동">지역 ↕</button>
+        <button type="button" id="m-cat-toggle" title="눌러서 다음 분류로 전환" aria-label="분류 전환">↕</button>
+        <button type="button" id="m-cat-label" title="눌러서 현재 분류 전체 보기" aria-live="polite">음식 <span class="m-cat-sub">전체</span></button>
+        <div id="m-cat-divider" aria-hidden="true"></div>
         <div id="m-row-scroller"></div>
         <div id="m-row-arrows">
           <button type="button" class="m-arrow-btn" id="m-row-up" title="이전 분류">▲</button>
@@ -3111,7 +3182,9 @@
     let mListOpen = false;
     let mListLimit = 60;
 
-    const elMCatBadge = document.getElementById('m-cat-badge');
+    const elMCatBar = document.getElementById('m-cat-bar');
+    const elMCatToggle = document.getElementById('m-cat-toggle');
+    const elMCatLabel = document.getElementById('m-cat-label');
     const elMRowScroller = document.getElementById('m-row-scroller');
     const elMRowUp = document.getElementById('m-row-up');
     const elMRowDown = document.getElementById('m-row-down');
@@ -3168,10 +3241,22 @@
       if (mListOpen) { renderMobileSideList(); requestAnimationFrame(() => renderMobileSideList()); }
     }
 
+    function isRowAllSelected(key) {
+      if (key === 'region') return !state.cat && !state.region;
+      if (key === 'food') return !state.food || state.food === '여행';
+      if (key === 'source') return !state.source;
+      return state.food !== '여행';
+    }
+
     function updateCatBadge() {
-      if (!elMCatBadge) return;
+      if (!elMCatLabel) return;
       const meta = M_ROW_KEYS[mRowIndex] || M_ROW_KEYS[0];
-      elMCatBadge.textContent = meta.label + ' ↕';
+      const allOn = isRowAllSelected(meta.key);
+      elMCatLabel.classList.toggle('is-all', allOn);
+      elMCatLabel.innerHTML = allOn
+        ? `${escapeHtml(meta.label)} <span class="m-cat-sub">전체</span>`
+        : escapeHtml(meta.label);
+      syncToggleBackState();
     }
 
     function goToRow(idx, smooth = true) {
@@ -3183,23 +3268,105 @@
       elMRowScroller.scrollTo({ top: clamped * 42, behavior: smooth ? 'smooth' : 'auto' });
     }
 
+    function clearCurrentRowFilter() {
+      const meta = M_ROW_KEYS[mRowIndex] || M_ROW_KEYS[0];
+      const k = meta.key;
+      if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+      if (typeof mExpandedRating !== 'undefined') mExpandedRating = null;
+      state.selectedId = null;
+      if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+      if (k === 'region') {
+        state.cat = ''; state.region = ''; state.season = ''; state.travelMonth = '';
+        const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+        const sr = document.getElementById('f-region'); if (sr) sr.value = '';
+        if (typeof updateRegionOptions === 'function') updateRegionOptions();
+      } else if (k === 'food') {
+        state.food = ''; state.foodSm = ''; state.season = ''; state.travelMonth = '';
+        const sf = document.getElementById('f-food'); if (sf) sf.value = '';
+        const ssm = document.getElementById('f-food-sm'); if (ssm) ssm.value = '';
+        if (typeof populateFoodSmOptions === 'function') populateFoodSmOptions();
+      } else if (k === 'source') {
+        state.source = ''; state.cat = ''; state.region = '';
+        const ss = document.getElementById('f-source'); if (ss) ss.value = '';
+        const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+        const sr = document.getElementById('f-region'); if (sr) sr.value = '';
+        if (typeof updateRegionOptions === 'function') updateRegionOptions();
+      } else if (k === 'travel') {
+        state.cat = ''; state.region = ''; state.season = ''; state.travelMonth = ''; state.foodSm = ''; state.source = '';
+        if (state.food === '여행') state.food = '';
+        const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+        const sf = document.getElementById('f-food'); if (sf) sf.value = '';
+        const ss = document.getElementById('f-source'); if (ss) ss.value = '';
+        const ssm = document.getElementById('f-food-sm'); if (ssm) ssm.value = '';
+        const ssn = document.getElementById('f-season'); if (ssn) ssn.value = '';
+      }
+      closeOverlay();
+      mListLimit = 60;
+      if (typeof applyFilters === 'function') applyFilters(true);
+      updateCatBadge();
+    }
+
+    function syncToggleBackState() {
+      if (!elMCatToggle || !elMCatBar) return;
+      const meta = M_ROW_KEYS[mRowIndex] || M_ROW_KEYS[0];
+      const hasRowFilter = !isRowAllSelected(meta.key);
+      if (mOverlay) {
+        elMCatBar.classList.add('is-overlay');
+        elMCatBar.classList.toggle('lvl3', mOverlay.level === 3);
+        elMCatBar.classList.toggle('lvl4', mOverlay.level === 4);
+        elMCatToggle.classList.add('is-back');
+        elMCatToggle.classList.remove('neutral');
+        elMCatToggle.classList.toggle('lvl3', mOverlay.level === 3);
+        elMCatToggle.classList.toggle('lvl4', mOverlay.level === 4);
+        elMCatToggle.textContent = '↺';
+        elMCatToggle.title = '전체로 초기화';
+        elMCatToggle.setAttribute('aria-label', '전체로 초기화');
+      } else if (hasRowFilter) {
+        elMCatBar.classList.remove('is-overlay', 'lvl3', 'lvl4');
+        elMCatToggle.classList.add('is-back', 'neutral');
+        elMCatToggle.classList.remove('lvl3', 'lvl4');
+        elMCatToggle.textContent = '↺';
+        elMCatToggle.title = '전체로 초기화';
+        elMCatToggle.setAttribute('aria-label', '전체로 초기화');
+      } else {
+        elMCatBar.classList.remove('is-overlay', 'lvl3', 'lvl4');
+        elMCatToggle.classList.remove('is-back', 'neutral', 'lvl3', 'lvl4');
+        elMCatToggle.textContent = '↕';
+        elMCatToggle.title = '눌러서 다음 분류로 전환';
+        elMCatToggle.setAttribute('aria-label', '분류 전환');
+      }
+    }
+
     function closeOverlay() {
       mOverlay = null;
       mOverlayStack = [];
       if (elMOverlayBar) {
         elMOverlayBar.classList.remove('open', 'lvl3', 'lvl4');
       }
+      syncToggleBackState();
     }
     function stepBackOverlay() {
       if (mOverlay && mOverlay.type === 'travel_month') {
         state.travelMonth = '';
+      } else if (mOverlay && mOverlay.type === 'source' && mOverlayStack.length === 0) {
+        state.source = '';
+        state.cat = '';
+        state.region = '';
+        const ss = document.getElementById('f-source'); if (ss) ss.value = '';
+        const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+        const sr = document.getElementById('f-region'); if (sr) sr.value = '';
+        if (typeof updateRegionOptions === 'function') updateRegionOptions();
+        closeOverlay();
+        if (typeof applyFilters === 'function') applyFilters(false);
+        updateCatBadge();
+        return;
       }
       if (mOverlayStack.length > 0) {
         mOverlay = mOverlayStack.pop();
         if (typeof applyFilters === 'function') applyFilters(false);
         renderOverlay();
       } else {
-        closeOverlay();
+        clearCurrentRowFilter();
       }
     }
 
@@ -3227,6 +3394,7 @@
       elMOverlayBar.classList.toggle('lvl3', mOverlay.level === 3);
       elMOverlayBar.classList.toggle('lvl4', mOverlay.level === 4);
       elMOverlayBack.textContent = '← ' + mOverlay.parent;
+      syncToggleBackState();
       let items = [];
 
       if (mOverlay.type === 'region') {
@@ -3289,6 +3457,16 @@
         items = [{ label: '전체', val: '', active: !state.region }];
         Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).forEach(([c, cnt]) => {
           items.push({ label: c + ' (' + cnt + ')', val: c, active: state.region === c });
+        });
+      } else if (mOverlay.type === 'source') {
+        // 출처 선택 시 '← 뒤로' 오버레이로 전환하고 해당 출처의 지역별 필터 표시
+        const src = mOverlay.parent || state.source;
+        const pool = PLACES.filter(p => (p.source && p.source.includes(src)) || (p.dupSource && p.dupSource.includes(src)));
+        const counts = {};
+        pool.forEach(p => { if (p.cat) counts[p.cat] = (counts[p.cat] || 0) + 1; });
+        items = [{ label: '전체 (' + pool.length + ')', val: '', active: !state.cat }];
+        ['서울', '경기', '지방', '해외'].forEach(c => {
+          if (counts[c]) items.push({ label: c + ' (' + counts[c] + ')', val: c, active: state.cat === c });
         });
       } else if (mOverlay.type === 'region_to_food') {
         // 3중(파랑): 선택된 지역(시·도 + 구/도시)에 실제로 있는 음식 대분류
@@ -3360,6 +3538,12 @@
             }
           } else if (mOverlay.type === 'travel_month') {
             state.travelMonth = val;
+          } else if (mOverlay.type === 'source') {
+            state.cat = val;
+            state.region = '';
+            const sc = document.getElementById('f-cat'); if (sc) sc.value = val;
+            if (typeof updateRegionOptions === 'function') updateRegionOptions();
+            const sr = document.getElementById('f-region'); if (sr) sr.value = '';
           } else if (mOverlay.type === 'food_to_region') {
             state.cat = val;
             state.region = '';
@@ -3392,7 +3576,7 @@
       // 1) 지역 (구분 + 지역 통합: 서울·경기·지방·해외 → 누르면 구/도시 덮임!)
       if (key === 'region') {
         const cats = [...new Set(PLACES.map(p => p.cat).filter(Boolean))];
-        const list = [{ label: '전체', val: '', active: !state.cat && !state.region, color: '' }];
+        const list = [];
         cats.forEach(c => {
           const cnt = PLACES.filter(p => p.cat === c).length;
           const isMatch = state.cat === c || (mOverlay && mOverlay.type === 'region' && mOverlay.parent === c);
@@ -3408,7 +3592,7 @@
           const ia = CATEGORY_ORDER.indexOf(a), ib = CATEGORY_ORDER.indexOf(b);
           return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib) || a.localeCompare(b, 'ko');
         });
-        const list = [{ label: '전체', val: '', active: !state.food || state.food === '여행', color: '' }];
+        const list = [];
         ordered.forEach(v => {
           const c = (typeof FOOD_COLORS !== 'undefined' && FOOD_COLORS[v]) ? FOOD_COLORS[v] : '#64748b';
           list.push({ label: v, val: v, active: state.food === v, color: c });
@@ -3430,7 +3614,7 @@
             });
           }
         });
-        const list = [{ label: '전체', val: '', active: !state.source, color: '' }];
+        const list = [];
         Object.entries(counts).sort((a, b) => b[1] - a[1]).forEach(([s, cnt]) => {
           list.push({ label: s + ' (' + cnt + ')', val: s, active: state.source === s, color: '' });
         });
@@ -3440,7 +3624,6 @@
       const travelCats = ['서울', '경기', '지방', '해외'];
       const travelAllCnt = PLACES.filter(p => p.foodLg === '여행').length;
       const list = [
-        { label: '전체(맛집+여행)', val: '__all__', active: state.food !== '여행', color: '' },
         { label: '여행만 전체 (' + travelAllCnt + ')', val: '__only__', active: state.food === '여행' && !state.cat, color: '#059669' }
       ];
       travelCats.forEach(c => {
@@ -3504,7 +3687,7 @@
               mOverlay = null;
             }
           } else if (k === 'source') {
-            // 출처 선택 시 이전 지역/음식/여행/계절 필터를 비워 해당 출처 전체가 지도에 뜨게 함
+            // 출처 선택 시 이전 지역/음식/여행/계절 필터를 비우고 '← 뒤로' 오버레이를 띄움
             state.cat = ''; state.region = ''; state.food = ''; state.foodSm = ''; state.season = ''; state.travelMonth = '';
             state.source = val;
             const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
@@ -3514,7 +3697,11 @@
             const ssn = document.getElementById('f-season'); if (ssn) ssn.value = '';
             if (typeof updateRegionOptions === 'function') updateRegionOptions();
             if (typeof populateFoodSmOptions === 'function') populateFoodSmOptions();
-            closeOverlay();
+            if (val) {
+              mOverlayStack = []; mOverlay = { type: 'source', parent: val, level: 2 };
+            } else {
+              closeOverlay();
+            }
           } else if (k === 'travel') {
             state.season = '';
             state.travelMonth = '';
@@ -3946,21 +4133,87 @@
 
     ensureSplitStructure();
 
-    // 위·아래 스와이프 / 스크롤로 대분류 인덱스 동기화
+    // 위·아래 스와이프 / 휠을 한 번에 딱 1칸씩만 이동하도록 제어
     if (elMRowScroller) {
-      let _scrollTimer = null;
-      elMRowScroller.addEventListener('scroll', () => {
-        clearTimeout(_scrollTimer);
-        _scrollTimer = setTimeout(() => {
-          const nextIdx = Math.round(elMRowScroller.scrollTop / 42);
-          if (nextIdx >= 0 && nextIdx < M_ROW_KEYS.length && nextIdx !== mRowIndex) {
-            mRowIndex = nextIdx;
-            updateCatBadge();
-          }
-        }, 60);
+      let _rowTouchStartX = null;
+      let _rowTouchStartY = null;
+      let _rowWheelLock = false;
+
+      elMRowScroller.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches[0]) return;
+        _rowTouchStartX = e.touches[0].clientX;
+        _rowTouchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      elMRowScroller.addEventListener('touchend', (e) => {
+        if (_rowTouchStartX === null || !e.changedTouches || !e.changedTouches[0]) return;
+        const dx = e.changedTouches[0].clientX - _rowTouchStartX;
+        const dy = e.changedTouches[0].clientY - _rowTouchStartY;
+        _rowTouchStartX = null;
+        _rowTouchStartY = null;
+        if (Math.abs(dy) >= 18 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          const dir = dy < 0 ? 1 : -1;
+          const nextIdx = Math.max(0, Math.min(M_ROW_KEYS.length - 1, mRowIndex + dir));
+          if (nextIdx !== mRowIndex) goToRow(nextIdx, true);
+        }
+      }, { passive: true });
+
+      elMRowScroller.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || Math.abs(e.deltaY) < 8) return;
+        e.preventDefault();
+        if (_rowWheelLock) return;
+        _rowWheelLock = true;
+        const dir = e.deltaY > 0 ? 1 : -1;
+        const nextIdx = Math.max(0, Math.min(M_ROW_KEYS.length - 1, mRowIndex + dir));
+        if (nextIdx !== mRowIndex) goToRow(nextIdx, true);
+        setTimeout(() => { _rowWheelLock = false; }, 260);
+      }, { passive: false });
+    }
+    if (elMCatToggle) elMCatToggle.addEventListener('click', () => {
+      const meta = M_ROW_KEYS[mRowIndex] || M_ROW_KEYS[0];
+      if (mOverlay || !isRowAllSelected(meta.key)) {
+        clearCurrentRowFilter();
+      } else {
+        goToRow(mRowIndex + 1);
+      }
+    });
+    if (elMCatLabel) {
+      elMCatLabel.addEventListener('click', () => {
+        const meta = M_ROW_KEYS[mRowIndex] || M_ROW_KEYS[0];
+        const k = meta.key;
+        if (typeof mExpandedSm !== 'undefined') mExpandedSm = null;
+        if (typeof mExpandedRating !== 'undefined') mExpandedRating = null;
+        state.selectedId = null;
+        if (typeof activeInfoWindow !== 'undefined' && activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+        if (k === 'region') {
+          state.cat = ''; state.region = ''; state.season = ''; state.travelMonth = '';
+          const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+          if (typeof updateRegionOptions === 'function') updateRegionOptions();
+          closeOverlay();
+        } else if (k === 'food') {
+          state.food = ''; state.foodSm = ''; state.season = ''; state.travelMonth = '';
+          const sf = document.getElementById('f-food'); if (sf) sf.value = '';
+          if (typeof populateFoodSmOptions === 'function') populateFoodSmOptions();
+          closeOverlay();
+        } else if (k === 'source') {
+          state.source = '';
+          const ss = document.getElementById('f-source'); if (ss) ss.value = '';
+          closeOverlay();
+        } else if (k === 'travel') {
+          state.cat = ''; state.region = ''; state.season = ''; state.travelMonth = ''; state.foodSm = ''; state.source = '';
+          if (state.food === '여행') state.food = '';
+          const sc = document.getElementById('f-cat'); if (sc) sc.value = '';
+          const sf = document.getElementById('f-food'); if (sf) sf.value = '';
+          const ss = document.getElementById('f-source'); if (ss) ss.value = '';
+          const ssm = document.getElementById('f-food-sm'); if (ssm) ssm.value = '';
+          const ssn = document.getElementById('f-season'); if (ssn) ssn.value = '';
+          closeOverlay();
+        }
+        mListLimit = 60;
+        applyFilters(true);
+        updateCatBadge();
       });
     }
-    if (elMCatBadge) elMCatBadge.addEventListener('click', () => goToRow(mRowIndex + 1));
     if (elMRowUp) elMRowUp.addEventListener('click', () => goToRow(mRowIndex - 1));
     if (elMRowDown) elMRowDown.addEventListener('click', () => goToRow(mRowIndex + 1));
     if (elMListToggle) elMListToggle.addEventListener('click', () => {
