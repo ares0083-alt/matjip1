@@ -575,18 +575,47 @@
       background: #fff; text-align: left; cursor: pointer;
     }
     .bm-item-btn:hover { background: #ecfdf5; }
-    /* ⑤번 출처·중복출처 1줄 가로 스크롤 고정 */
+    /* ⑤번 출처·중복출처 (중복 시 클릭하면 아래로 펼쳐짐) */
     .iw-dup-strip {
       display: flex; align-items: center; gap: 4px;
-      overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-      white-space: nowrap; flex: 1; min-width: 0; padding-bottom: 1px;
+      flex: 1; min-width: 0; overflow: hidden;
     }
-    .iw-dup-strip::-webkit-scrollbar { display: none; }
     .iw-dup-pill {
-      display: inline-block; flex-shrink: 0; padding: 2px 7px; border-radius: 9999px;
+      display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; padding: 2px 7px; border-radius: 9999px;
       font-size: 10px; font-weight: 700; background: #f1f5f9; color: #475569;
     }
     .iw-dup-pill.primary { background: #eff6ff; color: #1d4ed8; }
+    .iw-dup-toggle {
+      display: inline-flex; align-items: center; gap: 3px;
+      max-width: 100%; min-width: 0; padding: 2px 8px; border-radius: 9999px;
+      border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8;
+      font-size: 10px; font-weight: 700; cursor: pointer; line-height: 1.3;
+    }
+    .iw-dup-toggle .iw-dup-name {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+    }
+    .iw-dup-toggle .iw-dup-badge {
+      flex-shrink: 0; font-size: 9.5px; font-weight: 800; color: #1e40af;
+      background: #dbeafe; border-radius: 9999px; padding: 0 5px;
+    }
+    .iw-dup-toggle .iw-caret { flex-shrink: 0; font-size: 9px; transition: transform 0.15s ease; }
+    .iw-dup-toggle.open .iw-caret { transform: rotate(180deg); }
+    .iw-dup-dropdown {
+      display: none; flex-direction: column; gap: 4px;
+      margin-top: 5px; padding: 6px 8px; border-radius: 8px;
+      background: #f8fafc; border: 1px solid #dbeafe;
+    }
+    .iw-dup-dropdown.open { display: flex; }
+    .iw-dup-drop-item {
+      display: flex; align-items: flex-start; gap: 5px;
+      font-size: 10.5px; line-height: 1.35; color: #334155; word-break: break-word;
+    }
+    .iw-dup-drop-tag {
+      flex-shrink: 0; padding: 1px 5px; border-radius: 9999px;
+      font-size: 9.5px; font-weight: 800; background: #e2e8f0; color: #475569;
+    }
+    .iw-dup-drop-tag.primary { background: #dbeafe; color: #1d4ed8; }
 
     /* 3번: 왼쪽 세로 슬림 목록 컬럼 (상호명 ↻ 평점 · 출처 · 지역 전환) + #detail-card 제거 */
     #detail-card { display: none !important; }
@@ -923,9 +952,29 @@
       transform: translateY(-50%) !important;
       right: 6px !important;
     }
-      .iw-src-strip { display:flex; gap:6px; margin-top:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; white-space:nowrap; padding-bottom:2px; }
-    .iw-src-strip::-webkit-scrollbar { display:none; }
-    .iw-src-pill { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; padding:6px 12px; border-radius:9999px; color:#fff; font-size:11px; font-weight:800; text-decoration:none; }
+    .iw-src-switcher {
+      display:flex; align-items:stretch; gap:4px; margin-top:6px;
+    }
+    .iw-src-nav {
+      flex-shrink:0; width:28px; border:1px solid #cbd5e1; border-radius:8px;
+      background:#f8fafc; color:#334155; font-size:15px; font-weight:800;
+      line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;
+      padding:0; transition:background 0.12s ease;
+    }
+    .iw-src-nav:hover { background:#e2e8f0; }
+    .iw-src-nav:active { transform:scale(0.95); }
+    .iw-src-main-link {
+      flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:5px;
+      padding:6px 8px; border-radius:8px; color:#fff; font-size:11px; font-weight:800;
+      text-decoration:none; line-height:1.25; overflow:hidden;
+    }
+    .iw-src-main-link .iw-src-main-text {
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+    }
+    .iw-src-main-link .iw-src-count {
+      flex-shrink:0; font-size:9.5px; font-weight:800; padding:1px 5px;
+      border-radius:9999px; background:rgba(255,255,255,0.24); color:#fff;
+    }
   </style>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#059669" />
@@ -1374,21 +1423,42 @@
     function getSourceLinkEntries(p) {
       const entries = [];
       const seen = new Set();
-      const pushUrl = (rawUrl, rawName) => {
+      const pushUrl = (rawUrl, rawName, isDup) => {
         const info = getSourceLinkInfo(rawUrl);
         if (!info || seen.has(info.url)) return;
         seen.add(info.url);
-        entries.push(Object.assign({}, info, { srcName: shortSrcName(rawName) }));
+        entries.push(Object.assign({}, info, {
+          srcName: shortSrcName(rawName),
+          fullName: String(rawName || '').trim(),
+          isDup: !!isDup
+        }));
       };
-      pushUrl(p && p.sourceUrl, p && p.source);
+      pushUrl(p && p.sourceUrl, p && p.source, false);
       const dupRaw = String((p && p.dupSourceUrls) || '').trim();
       if (dupRaw) {
-        const dupNames = String((p && p.dupSource) || '').split(',').map(x => x.trim()).filter(Boolean);
+        const dupNames = String((p && p.dupSource) || '').split(/[,|/]+/).map(x => x.trim()).filter(Boolean);
         const dupUrls = dupRaw.split(/[,\n\s]+/).map(x => x.trim()).filter(Boolean);
-        dupUrls.forEach((u, i) => pushUrl(u, dupNames[i] || ''));
+        dupUrls.forEach((u, i) => pushUrl(u, dupNames[i] || '', true));
       }
       return entries;
     }
+
+    window.__iwSrcSwitcherMap = window.__iwSrcSwitcherMap || {};
+    window.__iwStepSrc = function(uid, delta) {
+      const item = window.__iwSrcSwitcherMap[uid];
+      if (!item || !item.entries || !item.entries.length) return;
+      const n = item.entries.length;
+      item.idx = (item.idx + delta + n) % n;
+      const e = item.entries[item.idx];
+      const link = document.getElementById(uid + '-link');
+      if (!link) return;
+      link.href = e.url;
+      link.style.background = e.bg;
+      const txtEl = link.querySelector('.iw-src-main-text');
+      const cntEl = link.querySelector('.iw-src-count');
+      if (txtEl) txtEl.textContent = e.displayText;
+      if (cntEl) cntEl.textContent = `${item.idx + 1}/${n}`;
+    };
 
     function buildSourceLinksStripHtml(p) {
       const entries = getSourceLinkEntries(p);
@@ -1397,11 +1467,18 @@
         const e = entries[0];
         return `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px;text-align:center;padding:6px 8px;border-radius:8px;background:${e.bg};color:#fff;font-size:11px;font-weight:800;text-decoration:none;">${escapeHtml(e.label)}</a>`;
       }
-      const pills = entries.map((e, i) => {
-        const text = e.srcName ? `${e.shortLabel} · ${e.srcName}` : `${e.shortLabel} ${i + 1}`;
-        return `<a class="iw-src-pill" href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer" style="background:${e.bg};">${escapeHtml(text)}</a>`;
-      }).join('');
-      return `<div class="iw-src-strip">${pills}</div>`;
+      const activeSrc = (typeof state !== 'undefined' && state.source) ? String(state.source).trim() : '';
+      const ordered = entries.slice().sort((a, b) => {
+        const am = activeSrc && a.fullName && (a.fullName === activeSrc || a.fullName.includes(activeSrc));
+        const bm = activeSrc && b.fullName && (b.fullName === activeSrc || b.fullName.includes(activeSrc));
+        return (bm ? 1 : 0) - (am ? 1 : 0);
+      }).map((e, i) => Object.assign({}, e, {
+        displayText: (e.srcName || e.fullName) ? `${e.srcName || e.fullName} · ${e.shortLabel}` : `${e.label} ${i + 1}`
+      }));
+      const uid = 'iw-src-' + ((p && p.id != null) ? p.id : Math.random().toString(36).slice(2, 8));
+      window.__iwSrcSwitcherMap[uid] = { idx: 0, entries: ordered };
+      const first = ordered[0];
+      return `<div class="iw-src-switcher"><button type="button" class="iw-src-nav" title="이전 출처" onclick="window.__iwStepSrc('${uid}', -1)">‹</button><a id="${uid}-link" class="iw-src-main-link" href="${escapeHtml(first.url)}" target="_blank" rel="noopener noreferrer" style="background:${first.bg};"><span class="iw-src-main-text">${escapeHtml(first.displayText)}</span><span class="iw-src-count">1/${ordered.length}</span></a><button type="button" class="iw-src-nav" title="다음 출처" onclick="window.__iwStepSrc('${uid}', 1)">›</button></div>`;
     }
 
     const FOOD_COLORS = {
@@ -2038,7 +2115,7 @@
 
     function getOrShowDot(p, nextDotIds) {
       const isSel = p.id === state.selectedId;
-      const isSubHighlighted = Boolean(state.foodSm || state.region || state.season || (typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating));
+      const isSubHighlighted = Boolean(state.source || state.food || state.foodSm || state.cat || state.region || state.season || state.visitFilter || state.query || (typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating));
       const z = naverMap ? naverMap.getZoom() : 12;
       const zoomBoost = z >= 16 ? 11 : (z >= 15 ? 8 : (z >= 14 ? 6 : (z >= 13 ? 3 : 0)));
       const sz = isSel ? Math.max(26, 22 + zoomBoost) : (isSubHighlighted ? Math.max(21, 16 + zoomBoost) : (13 + zoomBoost));
@@ -2106,9 +2183,17 @@
               <button type="button" title="삭제" onclick="this.closest('.iw-guest-row').remove()" style="border:none;background:#fee2e2;color:#dc2626;border-radius:7px;width:24px;flex-shrink:0;font-size:11px;font-weight:800;cursor:pointer;">✕</button>
             </div>
           `).join('');
-          const srcLabel = p.source ? escapeHtml(p.source) : '출처 없음';
-          const dupPillsHtml = p.dupSource
-            ? String(p.dupSource).split(/[,|/]+/).map(s => s.trim()).filter(Boolean).map(s => `<span class="iw-dup-pill">중복 · ${escapeHtml(s)}</span>`).join('')
+          const rawSrcName = p.source ? String(p.source).trim() : '출처 없음';
+          const srcLabel = escapeHtml(rawSrcName);
+          const dupList = p.dupSource
+            ? String(p.dupSource).split(/[,|/]+/).map(s => s.trim()).filter(Boolean)
+            : [];
+          const hasDup = dupList.length > 0;
+          const dupTriggerHtml = hasDup
+            ? `<button type="button" class="iw-dup-toggle" onclick="const dd=this.closest('.iw-dup-row').nextElementSibling;const open=dd.classList.toggle('open');this.classList.toggle('open',open);"><span class="iw-dup-name">${escapeHtml(shortSrcName(rawSrcName) || rawSrcName)}</span><span class="iw-dup-badge">중복 +${dupList.length}</span><span class="iw-caret">▾</span></button>`
+            : `<span class="iw-dup-pill primary">${srcLabel}</span>`;
+          const dupDropdownHtml = hasDup
+            ? `<div class="iw-dup-dropdown"><div class="iw-dup-drop-item"><span class="iw-dup-drop-tag primary">대표</span><span>${srcLabel}</span></div>${dupList.map(s => `<div class="iw-dup-drop-item"><span class="iw-dup-drop-tag">중복</span><span>${escapeHtml(s)}</span></div>`).join('')}</div>`
             : '';
           const isBm = window.__isBookmarked ? window.__isBookmarked(p.id) : false;
           const srcBtnHtml = buildSourceLinksStripHtml(p);
@@ -2121,12 +2206,10 @@
                   <button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}state.selectedId=null;renderMarkers();" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
                 </div>
               </div>
-              <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <div class="iw-dup-strip">
-                  <span class="iw-dup-pill primary">${srcLabel}</span>${dupPillsHtml}
-                </div>
+              <div class="iw-dup-row" style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <div class="iw-dup-strip">${dupTriggerHtml}</div>
                 <button type="button" id="iw-visit-btn" data-visited="${p.visited ? '1' : '0'}" onclick="window.__iwToggleVisit(${p.id})" style="border:1px solid ${p.visited ? '#059669' : '#cbd5e1'};background:${p.visited ? '#ecfdf5' : '#f8fafc'};color:${p.visited ? '#047857' : '#475569'};border-radius:9999px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;flex-shrink:0;">${p.visited ? '방문 완료' : '미방문'}</button>
-              </div>
+              </div>${dupDropdownHtml}
 
               <!-- 1. 내 평점 칸 -->
               <div style="margin-top:7px;padding:6px 8px;border-radius:9px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -2363,7 +2446,7 @@
       if (typeof mExpandedRating !== 'undefined' && mExpandedRating) {
         items = items.filter(p => getRatingBucket(p) === mExpandedRating);
       }
-      const isSub = Boolean(state.foodSm || state.region || state.season || (typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating));
+      const isSub = Boolean(state.source || state.food || state.foodSm || state.region || state.season || state.visitFilter || state.query || (typeof mExpandedSm !== 'undefined' && mExpandedSm) || (typeof mExpandedRating !== 'undefined' && mExpandedRating));
       items.forEach(p => {
         if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
         const isSel = p.id === state.selectedId;
