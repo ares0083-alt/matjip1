@@ -1444,13 +1444,15 @@
     }
 
     window.__iwSrcSwitcherMap = window.__iwSrcSwitcherMap || {};
-    window.__iwStepSrc = function(uid, delta) {
+    window.__iwSrcSeq = window.__iwSrcSeq || 0;
+    window.__iwStepSrc = function(btn, uid, delta) {
       const item = window.__iwSrcSwitcherMap[uid];
       if (!item || !item.entries || !item.entries.length) return;
       const n = item.entries.length;
       item.idx = (item.idx + delta + n) % n;
       const e = item.entries[item.idx];
-      const link = document.getElementById(uid + '-link');
+      const wrap = (btn && btn.closest) ? btn.closest('.iw-src-switcher') : null;
+      const link = (wrap && wrap.querySelector('.iw-src-main-link')) || document.getElementById(uid + '-link');
       if (!link) return;
       link.href = e.url;
       link.style.background = e.bg;
@@ -1475,10 +1477,11 @@
       }).map((e, i) => Object.assign({}, e, {
         displayText: (e.srcName || e.fullName) ? `${e.srcName || e.fullName} · ${e.shortLabel}` : `${e.label} ${i + 1}`
       }));
-      const uid = 'iw-src-' + ((p && p.id != null) ? p.id : Math.random().toString(36).slice(2, 8));
+      window.__iwSrcSeq = (window.__iwSrcSeq || 0) + 1;
+      const uid = 'iw-src-' + ((p && p.id != null) ? p.id : 'x') + '-' + window.__iwSrcSeq;
       window.__iwSrcSwitcherMap[uid] = { idx: 0, entries: ordered };
       const first = ordered[0];
-      return `<div class="iw-src-switcher"><button type="button" class="iw-src-nav" title="이전 출처" onclick="window.__iwStepSrc('${uid}', -1)">‹</button><a id="${uid}-link" class="iw-src-main-link" href="${escapeHtml(first.url)}" target="_blank" rel="noopener noreferrer" style="background:${first.bg};"><span class="iw-src-main-text">${escapeHtml(first.displayText)}</span><span class="iw-src-count">1/${ordered.length}</span></a><button type="button" class="iw-src-nav" title="다음 출처" onclick="window.__iwStepSrc('${uid}', 1)">›</button></div>`;
+      return `<div class="iw-src-switcher"><button type="button" class="iw-src-nav" title="이전 출처" onclick="event.stopPropagation();window.__iwStepSrc(this, '${uid}', -1)">‹</button><a id="${uid}-link" class="iw-src-main-link" href="${escapeHtml(first.url)}" target="_blank" rel="noopener noreferrer" style="background:${first.bg};"><span class="iw-src-main-text">${escapeHtml(first.displayText)}</span><span class="iw-src-count">1/${ordered.length}</span></a><button type="button" class="iw-src-nav" title="다음 출처" onclick="event.stopPropagation();window.__iwStepSrc(this, '${uid}', 1)">›</button></div>`;
     }
 
     const FOOD_COLORS = {
@@ -2539,8 +2542,8 @@
       clearClusterMarkers();
       const nextDotIds = new Set();
 
-      if ((zoom <= 13 && items.length > 80) || items.length > 260) {
-        const cellSize = zoom <= 3 ? 14 : zoom <= 4 ? 7.5 : zoom <= 5 ? 4.2 : zoom <= 6 ? 2.8 : zoom <= 8 ? 0.65 : zoom <= 10 ? 0.18 : zoom <= 12 ? 0.045 : zoom <= 13 ? 0.018 : 0.008;
+      if ((zoom <= 13 && items.length > 80) || (zoom <= 16 && items.length > 260)) {
+        const cellSize = zoom <= 3 ? 14 : zoom <= 4 ? 7.5 : zoom <= 5 ? 4.2 : zoom <= 6 ? 2.8 : zoom <= 8 ? 0.65 : zoom <= 10 ? 0.18 : zoom <= 12 ? 0.045 : zoom <= 13 ? 0.018 : zoom === 14 ? 0.008 : zoom === 15 ? 0.003 : 0.001;
         const buckets = new Map();
         for (let i = 0; i < items.length; i++) {
           const p = items[i];
@@ -2571,9 +2574,34 @@
               },
             });
             naver.maps.Event.addListener(m, 'click', () => {
+              const prevZ = naverMap.getZoom();
+              let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
               const nb = new naver.maps.LatLngBounds();
-              b.items.forEach(x => nb.extend(new naver.maps.LatLng(x.lat, x.lng)));
-              fitNaverBoundsCapped(nb, { top: 60, right: 60, bottom: 60, left: 60 }, 14);
+              b.items.forEach(x => {
+                if (x.lat < minLat) minLat = x.lat;
+                if (x.lat > maxLat) maxLat = x.lat;
+                if (x.lng < minLng) minLng = x.lng;
+                if (x.lng > maxLng) maxLng = x.lng;
+                nb.extend(new naver.maps.LatLng(x.lat, x.lng));
+              });
+              const isSameSpot = (maxLat - minLat < 0.00025 && maxLng - minLng < 0.00025);
+              if (isSameSpot || prevZ >= 17) {
+                if (activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; }
+                const rows = b.items.slice(0, 12).map(x => {
+                  const sub = [x.dong || x.region, x.foodSm || x.foodLg].filter(Boolean).join(' · ');
+                  return `<button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}selectPlace(${x.id}, true);" style="width:100%;text-align:left;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:1px;"><span style="font-size:12px;font-weight:800;color:#0f172a;">${escapeHtml(x.name)}</span><span style="font-size:10px;color:#64748b;">${escapeHtml(sub)}</span></button>`;
+                }).join('');
+                const more = b.items.length > 12 ? `<div style="font-size:10px;color:#64748b;text-align:center;margin-top:2px;">외 ${b.items.length - 12}곳 더 있음</div>` : '';
+                const html = `<div class="nm-info" style="padding:10px 11px;min-width:195px;max-width:245px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;"><span style="font-size:12px;font-weight:800;color:#0f172a;">이 위치 맛집 (${n}곳)</span><button type="button" onclick="if(activeInfoWindow){activeInfoWindow.close();activeInfoWindow=null;}" style="border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;cursor:pointer;">✕</button></div><div style="display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto;">${rows}${more}</div></div>`;
+                activeInfoWindow = new naver.maps.InfoWindow({ content: html, borderWidth: 0, backgroundColor: 'transparent', disableAnchor: true });
+                activeInfoWindow.open(naverMap, m);
+                return;
+              }
+              fitNaverBoundsCapped(nb, { top: 60, right: 60, bottom: 60, left: 60 }, 17);
+              if (naverMap.getZoom() <= prevZ) {
+                naverMap.setCenter(new naver.maps.LatLng(b.latSum / n, b.lngSum / n));
+                naverMap.setZoom(Math.min(18, prevZ + 1));
+              }
             });
             clusterMarkers.push(m);
           }
